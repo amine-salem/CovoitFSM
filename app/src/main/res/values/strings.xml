@@ -1,4 +1,25 @@
 <resources>
     <string name="app_name">CovoitFSM</string>
-    <string name="bienvenue">CovoitFSM — projet initialisé</string>
+
+    <!-- Connexion -->
+    <string name="titre_connexion">Connexion</string>
+    <string name="champ_email">Adresse email</string>
+    <string name="champ_mot_de_passe">Mot de passe</string>
+    <string name="action_se_connecter">Se connecter</string>
+    <string name="lien_creer_compte">Pas encore de compte ? S\'inscrire</string>
+
+    <!-- Inscription -->
+    <string name="titre_inscription">Créer un compte</string>
+    <string name="champ_nom">Nom complet</string>
+    <string name="champ_telephone">Téléphone</string>
+    <string name="champ_ville">Ville d\'origine</string>
+    <string name="action_s_inscrire">S\'inscrire</string>
+    <string name="lien_deja_inscrit">Déjà un compte ? Se connecter</string>
+
+    <!-- Accueil -->
+    <string name="accueil_connecte">Connecté : %1$s</string>
+    <string name="action_se_deconnecter">Se déconnecter</string>
+
+    <!-- Divers -->
+    <string name="chargement">Chargement…</string>
 </resources>

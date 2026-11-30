@@ -36,6 +36,14 @@ public final class Validation {
     public static final int PLACES_MIN = 1;
     public static final int PLACES_MAX = 6;
 
+    /**
+     * Longueur minimale du mot de passe. Firebase Authentication refuse en
+     * dessous de 6 caractères ; on contrôle donc la même limite côté client
+     * pour éviter un aller-retour réseau dont le seul résultat serait un
+     * message d'erreur en anglais.
+     */
+    public static final int MOT_DE_PASSE_MIN = 6;
+
     /** Un numéro tunisien compte 8 chiffres. */
     private static final int LONGUEUR_TELEPHONE = 8;
 
@@ -89,6 +97,16 @@ public final class Validation {
     /** Entre 1 et 6 places, bornes incluses. */
     public static boolean nombrePlacesValide(int places) {
         return places >= PLACES_MIN && places <= PLACES_MAX;
+    }
+
+    /**
+     * Mot de passe acceptable par Firebase. On ne vérifie que la longueur :
+     * imposer des règles de complexité à un projet étudiant ajouterait de la
+     * friction sans gain réel, et Firebase refuse déjà les mots de passe
+     * compromis les plus courants.
+     */
+    public static boolean motDePasseValide(String motDePasse) {
+        return motDePasse != null && motDePasse.length() >= MOT_DE_PASSE_MIN;
     }
 
     /** Prix positif ou nul — un trajet gratuit est autorisé. */
