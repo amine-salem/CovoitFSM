@@ -6,11 +6,14 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
-**Milestone 0 — en cours.**
+**Milestone 0 — terminé le 2026-11-30.**
 
 Projet Android créé à la main (sans l'assistant d'Android Studio), avec des
 versions vérifiées sur la documentation officielle et sur le dépôt Maven de
-Google plutôt que supposées.
+Google plutôt que supposées. L'application compile, s'installe et se lance sur
+l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
+
+**Prochain : Milestone 1 — fondations.**
 
 ---
 
@@ -18,7 +21,7 @@ Google plutôt que supposées.
 
 | # | Milestone | État |
 |---|---|---|
-| 0 | Environnement, dépôt Git, application vide | en cours |
+| 0 | Environnement, dépôt Git, application vide | **terminé** |
 | 1 | Fondations : structure, dépendances, navigation initiale | à faire |
 | 2 | Firebase : projet, connexion, premier test Firestore | à faire |
 | 3 | Authentification : inscription, connexion, déconnexion, état | à faire |
@@ -67,12 +70,27 @@ minimum ni de `minSdk` minimum pour AGP 9.x.
 
 **Architecture** : MVVM léger, approuvée (D1).
 
+**Réalisation**
+
+- Identité Git corrigée avant tout commit.
+- Projet écrit à la main : `settings.gradle.kts`, `build.gradle.kts`, catalogue
+  de versions, module `app`, `MainActivity`, layout, thème, chaînes françaises.
+- Wrapper Gradle 9.6.0 installé et committé.
+- **Panne rencontrée et corrigée** : `local.properties` avait été écrit avec des
+  antislashs simples (`C\:\Users\...`). Le parseur de fichiers `.properties` de
+  Java supprime ces antislashs, le chemin du SDK devenait donc
+  `C:UsersSalemAppDataLocalAndroidSdk`, d'où l'erreur Windows « syntaxe du nom
+  de fichier, de répertoire ou de volume incorrecte » sur
+  `:app:compileDebugJavaWithJavac`. Corrigé en écrivant le chemin avec des
+  barres obliques, que Java accepte sans échappement.
+- `:app:assembleDebug` : **BUILD SUCCESSFUL**, APK de 6,7 Mo.
+- Installé et lancé sur l'AVD `Medium_Phone_API_37.0` (API 37) : `MainActivity`
+  au premier plan, aucun crash dans logcat, accents français corrects.
+
 ---
 
 ## Ce qui reste à vérifier
 
-- `minSdk 26` avec AGP 9.5 : non confirmé par la documentation, confirmé en
-  pratique par une compilation réussie.
 - Lancement sur un **appareil réel** (le cahier des charges l'exige) — seul
   l'émulateur a été utilisé pour l'instant.
 - Alignement du JDK entre Studio et le terminal, pour éviter « ça compile dans
