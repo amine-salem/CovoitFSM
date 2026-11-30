@@ -1,0 +1,109 @@
+package tn.fsm.covoitfsm.data.model;
+
+import java.util.Date;
+
+/**
+ * La réservation d'une place — document
+ * {@code reservations/{trajetId}_{passagerId}}.
+ *
+ * <p>L'identifiant est <b>déterministe</b> (décision D8) et non auto-généré.
+ * Raison : les règles de sécurité Firestore ne savent pas exécuter de requête,
+ * seulement vérifier un chemin exact avec {@code exists()}. Sans cet
+ * identifiant calculable, la règle qui protège le téléphone du conducteur
+ * serait inexprimable. Effet de bord gratuit : une double réservation du même
+ * passager sur le même trajet devient impossible, puisque les deux écritures
+ * viseraient le même document.
+ *
+ * <p>C'est aussi ce document qui porte le téléphone du passager : il n'est
+ * lisible que par ce passager et par le conducteur du trajet, donc l'exigence
+ * « téléphone visible seulement après réservation » tient sans masquage côté
+ * interface (D7).
+ */
+public class Reservation {
+
+    public static final String STATUT_CONFIRMEE = "confirmée";
+    public static final String STATUT_ANNULEE = "annulée";
+
+    /** Séparateur de l'identifiant composé. Aucun uid Firebase ni identifiant
+     *  de document généré par Firestore ne contient ce caractère, donc la
+     *  décomposition reste non ambiguë. */
+    private static final String SEPARATEUR = "_";
+
+    /** Annoté {@code @DocumentId} au Milestone 2. */
+    private String id;
+
+    private String trajetId;
+    private String passagerId;
+    private String statut;
+    private Date dateReservation;
+    private String telephonePassager;
+
+    public Reservation() {
+        // Requis par Firestore.
+    }
+
+    /**
+     * Construit l'identifiant déterministe du document de réservation.
+     * Un seul endroit le calcule, pour que la règle de sécurité et le code
+     * client ne puissent jamais diverger.
+     */
+    public static String construireId(String trajetId, String passagerId) {
+        return trajetId + SEPARATEUR + passagerId;
+    }
+
+    public boolean estConfirmee() {
+        return STATUT_CONFIRMEE.equals(statut);
+    }
+
+    public boolean estAnnulee() {
+        return STATUT_ANNULEE.equals(statut);
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getTrajetId() {
+        return trajetId;
+    }
+
+    public void setTrajetId(String trajetId) {
+        this.trajetId = trajetId;
+    }
+
+    public String getPassagerId() {
+        return passagerId;
+    }
+
+    public void setPassagerId(String passagerId) {
+        this.passagerId = passagerId;
+    }
+
+    public String getStatut() {
+        return statut;
+    }
+
+    public void setStatut(String statut) {
+        this.statut = statut;
+    }
+
+    public Date getDateReservation() {
+        return dateReservation;
+    }
+
+    public void setDateReservation(Date dateReservation) {
+        this.dateReservation = dateReservation;
+    }
+
+    public String getTelephonePassager() {
+        return telephonePassager;
+    }
+
+    public void setTelephonePassager(String telephonePassager) {
+        this.telephonePassager = telephonePassager;
+    }
+}

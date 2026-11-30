@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Liste fermée des villes, alimentant directement les Spinner via
+    android:entries="@array/villes".
+
+    Pourquoi une liste fermée et non une saisie libre : Firestore filtre sur
+    une égalité EXACTE. « sousse », « Sousse » et « Sousse  » sont trois
+    valeurs différentes, et une recherche n'en trouverait aucune des deux
+    autres — sans la moindre erreur, juste zéro résultat. Un Spinner garantit
+    que la valeur écrite et la valeur cherchée sont la même chaîne.
+
+    Pas de classe Java associée : la dupliquer en Java créerait deux sources de
+    vérité qui finiraient par diverger.
+-->
+<resources>
+    <string-array name="villes">
+        <item>Monastir</item>
+        <item>Ariana</item>
+        <item>Béja</item>
+        <item>Ben Arous</item>
+        <item>Bizerte</item>
+        <item>Gabès</item>
+        <item>Gafsa</item>
+        <item>Jendouba</item>
+        <item>Kairouan</item>
+        <item>Kasserine</item>
+        <item>Kébili</item>
+        <item>Le Kef</item>
+        <item>Mahdia</item>
+        <item>Manouba</item>
+        <item>Médenine</item>
+        <item>Nabeul</item>
+        <item>Sfax</item>
+        <item>Sidi Bouzid</item>
+        <item>Siliana</item>
+        <item>Sousse</item>
+        <item>Tataouine</item>
+        <item>Tozeur</item>
+        <item>Tunis</item>
+        <item>Zaghouan</item>
+    </string-array>
+</resources>
