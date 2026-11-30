@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Messages d'erreur, séparés de strings.xml pour rester trouvables quand ils
+    seront nombreux. Ils vivent ici et non dans Validation.java : cette
+    classe-là doit rester du Java pur, sans Context, donc testable sans
+    émulateur.
+-->
+<resources>
+
+    <!-- Validation des saisies -->
+    <string name="erreur_champ_obligatoire">Ce champ est obligatoire</string>
+    <string name="erreur_email_invalide">Adresse email invalide</string>
+    <string name="erreur_telephone_invalide">Numéro de téléphone invalide (8 chiffres)</string>
+    <string name="erreur_date_passee">La date de départ doit être dans le futur</string>
+    <string name="erreur_places_invalide">Le nombre de places doit être entre 1 et 6</string>
+    <string name="erreur_prix_invalide">Le prix doit être positif ou nul</string>
+    <string name="erreur_villes_identiques">Les villes de départ et d\'arrivée doivent être différentes</string>
+
+    <!-- Réservation -->
+    <string name="erreur_plus_de_places">Plus de places disponibles sur ce trajet</string>
+    <string name="erreur_deja_reserve">Vous avez déjà réservé ce trajet</string>
+    <string name="erreur_propre_trajet">Vous ne pouvez pas réserver votre propre trajet</string>
+    <string name="erreur_trajet_annule">Ce trajet a été annulé</string>
+    <string name="erreur_trajet_termine">Ce trajet est déjà parti</string>
+
+    <!-- Réseau -->
+    <string name="erreur_hors_ligne">Connexion requise pour réserver. Vérifiez votre réseau.</string>
+    <string name="erreur_inconnue">Une erreur est survenue. Réessayez.</string>
+
+    <!-- États d\'écran -->
+    <string name="etat_chargement">Chargement…</string>
+    <string name="etat_aucun_trajet">Aucun trajet ne correspond à votre recherche</string>
+    <string name="etat_aucune_reservation">Vous n\'avez aucune réservation</string>
+
+</resources>

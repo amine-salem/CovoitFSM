@@ -1,0 +1,108 @@
+package tn.fsm.covoitfsm.util;
+
+import java.util.Date;
+import java.util.regex.Pattern;
+
+/**
+ * Règles de validation des saisies (cahier des charges, besoins non
+ * fonctionnels).
+ *
+ * <p><b>Cette classe n'est PAS une sécurité.</b> Elle existe pour que
+ * l'utilisateur ait une erreur immédiate en français au lieu d'un aller-retour
+ * réseau. N'importe qui peut la contourner : le SDK Firebase est une
+ * bibliothèque publique, une vingtaine de lignes suffisent pour écrire dans
+ * Firestore sans passer par notre interface. Les mêmes règles sont donc
+ * réimposées dans les security rules, qui s'exécutent chez Google (Milestone
+ * 10).
+ *
+ * <p>Deux choix de conception importants :
+ * <ul>
+ *   <li>Aucune dépendance Android. En particulier on n'utilise pas
+ *       {@code android.util.Patterns.EMAIL_ADDRESS}, qui ne fonctionne pas
+ *       dans un test unitaire JVM : le framework Android n'y est pas chargé et
+ *       la constante vaut {@code null}. Une expression régulière ordinaire
+ *       rend la classe testable sans émulateur.</li>
+ *   <li>L'instant courant est toujours passé en paramètre, jamais lu via
+ *       {@code new Date()}. Une méthode qui lit l'horloge est impossible à
+ *       tester de façon reproductible.</li>
+ * </ul>
+ *
+ * <p>Les méthodes renvoient un booléen plutôt qu'un message : les textes
+ * français vivent dans {@code res/values/erreurs.xml}, donc cette classe n'a
+ * pas besoin d'un {@code Context} et reste du Java pur.
+ */
+public final class Validation {
+
+    public static final int PLACES_MIN = 1;
+    public static final int PLACES_MAX = 6;
+
+    /** Un numéro tunisien compte 8 chiffres. */
+    private static final int LONGUEUR_TELEPHONE = 8;
+
+    private static final Pattern MOTIF_EMAIL =
+            Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$");
+
+    private static final Pattern MOTIF_CHIFFRES = Pattern.compile("^\\d+$");
+
+    private Validation() {
+        // Classe utilitaire : jamais instanciée.
+    }
+
+    /** Champ obligatoire : ni nul, ni vide, ni uniquement des espaces. */
+    public static boolean champRempli(String valeur) {
+        return valeur != null && !valeur.trim().isEmpty();
+    }
+
+    public static boolean emailValide(String email) {
+        return champRempli(email) && MOTIF_EMAIL.matcher(email.trim()).matches();
+    }
+
+    /**
+     * Accepte {@code 12345678}, {@code +216 12 345 678}, {@code 00216...} et
+     * les séparateurs courants. On ne restreint pas le préfixe à une liste
+     * d'opérateurs : les plans de numérotation changent, et rejeter le numéro
+     * valide d'un utilisateur est pire que d'en accepter un improbable.
+     */
+    public static boolean telephoneValide(String telephone) {
+        if (!champRempli(telephone)) {
+            return false;
+        }
+        String chiffres = telephone.replaceAll("[\\s.\\-()]", "");
+        if (chiffres.startsWith("+216")) {
+            chiffres = chiffres.substring(4);
+        } else if (chiffres.startsWith("00216")) {
+            chiffres = chiffres.substring(5);
+        }
+        return chiffres.length() == LONGUEUR_TELEPHONE
+                && MOTIF_CHIFFRES.matcher(chiffres).matches();
+    }
+
+    /**
+     * La date de départ doit être dans le futur.
+     *
+     * @param maintenant instant de référence, injecté pour rester testable
+     */
+    public static boolean dateFuture(Date date, Date maintenant) {
+        return date != null && maintenant != null && date.after(maintenant);
+    }
+
+    /** Entre 1 et 6 places, bornes incluses. */
+    public static boolean nombrePlacesValide(int places) {
+        return places >= PLACES_MIN && places <= PLACES_MAX;
+    }
+
+    /** Prix positif ou nul — un trajet gratuit est autorisé. */
+    public static boolean prixValide(double prix) {
+        return prix >= 0 && !Double.isNaN(prix) && !Double.isInfinite(prix);
+    }
+
+    /**
+     * Les deux villes sont renseignées et différentes. Un trajet
+     * Monastir -> Monastir n'a pas de sens et polluerait les recherches.
+     */
+    public static boolean villesValides(String villeDepart, String villeArrivee) {
+        return champRempli(villeDepart)
+                && champRempli(villeArrivee)
+                && !villeDepart.trim().equalsIgnoreCase(villeArrivee.trim());
+    }
+}
