@@ -9,6 +9,18 @@
 
     <!-- Validation des saisies -->
     <string name="erreur_champ_obligatoire">Ce champ est obligatoire</string>
+    <string name="erreur_nom_obligatoire">Veuillez saisir votre nom complet</string>
+    <string name="erreur_ville_obligatoire">Veuillez choisir votre ville d\'origine</string>
+    <string name="erreur_mot_de_passe_court">Le mot de passe doit contenir au moins 6 caractères</string>
+
+    <!-- Authentification -->
+    <string name="erreur_email_deja_utilise">Cette adresse email est déjà utilisée</string>
+    <!-- Volontairement ambigu : Firebase ne distingue pas « mauvais mot de passe »
+         de « compte inexistant », pour ne pas révéler quels comptes existent. -->
+    <string name="erreur_identifiants_invalides">Email ou mot de passe incorrect</string>
+    <string name="erreur_reseau">Connexion impossible. Vérifiez votre réseau.</string>
+    <string name="erreur_permission">Accès refusé par les règles de sécurité</string>
+    <string name="erreur_inscription_profil">Votre profil n\'a pas pu être enregistré. Le compte a été annulé, réessayez.</string>
     <string name="erreur_email_invalide">Adresse email invalide</string>
     <string name="erreur_telephone_invalide">Numéro de téléphone invalide (8 chiffres)</string>
     <string name="erreur_date_passee">La date de départ doit être dans le futur</string>

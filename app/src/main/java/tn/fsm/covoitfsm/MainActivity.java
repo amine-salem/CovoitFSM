@@ -1,84 +1,62 @@
 package tn.fsm.covoitfsm;
 
+import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
+import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
 
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.Source;
-
-import tn.fsm.covoitfsm.data.firestore.CheminsFirestore;
+import tn.fsm.covoitfsm.ui.auth.AuthViewModel;
+import tn.fsm.covoitfsm.ui.auth.LoginActivity;
 
 /**
- * Écran d'accueil provisoire.
+ * Écran d'accueil, et aiguillage sur l'état d'authentification.
  *
  * <p>Au Milestone 6 il deviendra la recherche et la liste des trajets (F4).
- * Pour l'instant il ne sert qu'au test de connexion Firestore du Milestone 2.
+ * Pour l'instant il prouve simplement qu'une session existe et permet de la
+ * fermer.
  *
- * <p>Noter ce que ce code ne fait PAS : il n'y a encore ni ViewModel ni
- * repository. C'est assumé pour un diagnostic jetable, mais ce sera corrigé
- * dès le premier vrai écran — une Activity qui appelle Firestore directement
- * est exactement ce que l'architecture (D1) interdit.
+ * <p>L'aiguillage est dans {@code onStart()} et non {@code onCreate()} : après
+ * une déconnexion, on revient sur cet écran sans le recréer, et
+ * {@code onCreate()} ne serait pas rappelé. Le contrôle doit donc avoir lieu à
+ * chaque fois que l'écran redevient visible.
  */
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TAG = "CovoitFSM";
+    private AuthViewModel viewModel;
+    private TextView texteSession;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        testerConnexionFirestore();
+        viewModel = new ViewModelProvider(this).get(AuthViewModel.class);
+        texteSession = findViewById(R.id.texteSession);
+
+        Button boutonDeconnexion = findViewById(R.id.boutonDeconnexion);
+        boutonDeconnexion.setOnClickListener(v -> {
+            viewModel.deconnecter();
+            allerConnexion();
+        });
     }
 
-    /**
-     * Vérifie que l'application parle bien AU BON projet Firebase.
-     *
-     * <p>La lecture est forcée sur {@link Source#SERVER}. Par défaut Firestore
-     * répondrait volontiers depuis son cache local, et le test « réussirait »
-     * sans qu'un seul octet ait quitté l'appareil — un test qui ne peut pas
-     * échouer ne prouve rien.
-     *
-     * <p>Avec des règles en mode production, le résultat ATTENDU est
-     * {@code PERMISSION_DENIED}. C'est une bonne nouvelle : cela prouve que la
-     * requête a atteint les serveurs de Google, qu'ils ont trouvé le projet, et
-     * que les règles font leur travail. Une erreur {@code UNAVAILABLE}
-     * signifierait au contraire un problème de réseau ou de configuration.
-     */
-    private void testerConnexionFirestore() {
-        final TextView texte = findViewById(R.id.texteBienvenue);
-        texte.setText(R.string.diagnostic_en_cours);
-
-        FirebaseFirestore.getInstance()
-                .collection(CheminsFirestore.TRAJETS)
-                .limit(1)
-                .get(Source.SERVER)
-                .addOnSuccessListener(this, instantane -> {
-                    Log.i(TAG, "Firestore OK, documents=" + instantane.size());
-                    texte.setText(getString(R.string.diagnostic_ok, instantane.size()));
-                })
-                .addOnFailureListener(this, erreur -> {
-                    Log.w(TAG, "Lecture Firestore refusée ou impossible", erreur);
-                    texte.setText(messagePour(erreur));
-                });
-    }
-
-    private String messagePour(Exception erreur) {
-        if (erreur instanceof FirebaseFirestoreException) {
-            FirebaseFirestoreException.Code code =
-                    ((FirebaseFirestoreException) erreur).getCode();
-            if (code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                return getString(R.string.diagnostic_refus_regles);
-            }
-            if (code == FirebaseFirestoreException.Code.UNAVAILABLE) {
-                return getString(R.string.diagnostic_injoignable);
-            }
-            return getString(R.string.diagnostic_autre_erreur, code.name());
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!viewModel.estConnecte()) {
+            allerConnexion();
+            return;
         }
-        return getString(R.string.diagnostic_autre_erreur, String.valueOf(erreur.getMessage()));
+        texteSession.setText(getString(R.string.accueil_connecte, viewModel.emailCourant()));
+    }
+
+    private void allerConnexion() {
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 }

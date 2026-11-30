@@ -1,0 +1,85 @@
+rules_version = '2';
+
+// =============================================================================
+// Règles de sécurité Cloud Firestore — CovoitFSM
+// =============================================================================
+//
+// Ce fichier est versionné avec l'application, parce qu'une règle EST du code :
+// elle se relit, se discute, et doit évoluer en même temps que la
+// fonctionnalité qu'elle protège. Les écrire toutes à la fin reviendrait à
+// développer pendant des semaines contre une base ouverte ou fermée, donc à ne
+// jamais tester ce qui sera réellement déployé.
+//
+// PRINCIPE FONDAMENTAL : tout ce qui n'est pas explicitement autorisé est
+// refusé. Il n'y a donc aucune règle « deny » à écrire pour `trajets` et
+// `reservations` : elles sont refusées par défaut, et leurs règles arriveront
+// avec les fonctionnalités correspondantes (Milestones 5 à 8).
+//
+// ATTENTION à un piège classique : plusieurs `match` peuvent viser le même
+// document, et leurs `allow` se combinent avec un OU. Une règle permissive
+// ailleurs ne peut donc pas être « annulée » par une règle restrictive ici.
+// C'est pourquoi on n'écrit jamais de `match /{document=**}` fourre-tout.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function estConnecte() {
+      return request.auth != null;
+    }
+
+    function estProprietaire(uid) {
+      return estConnecte() && request.auth.uid == uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Profil public : users/{uid}
+    //
+    // Lisible par tout étudiant connecté, car il faut pouvoir afficher le nom
+    // du conducteur sur le détail d'un trajet (F5). C'est précisément pour
+    // cette raison que le téléphone n'est PAS dans ce document (décision D7) :
+    // les règles autorisent la lecture document par document, jamais champ par
+    // champ. Un numéro rangé ici serait lisible par tout le monde.
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+
+      function champsValides() {
+        return request.resource.data.nom is string
+               && request.resource.data.nom.size() >= 3
+               && request.resource.data.nom.size() <= 60
+               && request.resource.data.ville is string
+               && request.resource.data.ville.size() > 0
+               && request.resource.data.keys().hasOnly(['nom', 'ville', 'dateInscription']);
+      }
+
+      allow read: if estConnecte();
+
+      // On ne peut créer que SON PROPRE profil : l'identifiant du document doit
+      // être l'uid de l'appelant. Sans cette condition, n'importe quel compte
+      // pourrait fabriquer le profil d'autrui.
+      allow create: if estProprietaire(uid) && champsValides();
+
+      // La date d'inscription est un fait historique : elle ne se réécrit pas.
+      allow update: if estProprietaire(uid)
+                    && champsValides()
+                    && request.resource.data.dateInscription == resource.data.dateInscription;
+
+      // Supprimer un profil laisserait des trajets et des réservations
+      // pointant vers un conducteur inexistant. L'administrateur intervient
+      // par la console.
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Contact privé : users/{uid}/prive/contact
+      //
+      // Copie maître du téléphone, accessible à son seul propriétaire. Les
+      // autres n'y accèdent jamais : ils lisent les copies déposées sur le
+      // trajet ou la réservation, dont les lecteurs sont déjà exactement les
+      // bonnes personnes (D7).
+      // -----------------------------------------------------------------------
+      match /prive/contact {
+        allow read, write: if estProprietaire(uid);
+      }
+    }
+  }
+}

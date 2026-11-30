@@ -6,6 +6,17 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 3 — terminé le 2026-11-30.**
+
+Inscription, connexion et déconnexion fonctionnent de bout en bout sur
+l'émulateur. Les règles de sécurité `users/` sont déployées et vérifiées par
+sept cas de test. Le profil public et le contact privé sont bien créés en deux
+documents distincts.
+
+**Prochain : Milestone 4 — profil étudiant.**
+
+---
+
 **Milestone 2 — terminé le 2026-11-30.**
 
 Projet Firebase `covoitfsm` créé, application Android enregistrée sous
@@ -48,7 +59,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 0 | Environnement, dépôt Git, application vide | **terminé** |
 | 1 | Fondations : structure, dépendances, modèles, validation | **terminé** |
 | 2 | Firebase : projet, connexion, premier test Firestore | **terminé** |
-| 3 | Authentification : inscription, connexion, déconnexion, état | à faire |
+| 3 | Authentification : inscription, connexion, déconnexion, état | **terminé** |
 | 4 | Profil étudiant : affichage et modification | à faire |
 | 5 | Publication d'un trajet : écran, validation, écriture | à faire |
 | 6 | Recherche de trajets : filtres, RecyclerView, détail | à faire |
@@ -63,6 +74,78 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 3 — 2026-11-30
+
+Branche `feature/authentication`.
+
+**Correction de feuille de route** : les règles de sécurité étaient prévues au
+Milestone 10. C'était une erreur — l'inscription écrit dans `users/{uid}`, donc
+rien ne peut fonctionner sans elles. Les règles accompagnent désormais la
+fonctionnalité qu'elles protègent ; le Milestone 10 devient relecture et tests
+adverses.
+
+**Écrit**
+
+- `firestore.rules` — règles `users/` et `users/{uid}/prive/contact`.
+- `AuthRepository`, `UtilisateurRepository` (profil + contact en un seul
+  `WriteBatch`, `serverTimestamp` pour la date d'inscription).
+- `AuthViewModel`, `LoginActivity`, `RegisterActivity`.
+- `MainActivity` devient l'aiguillage d'authentification ; le diagnostic du
+  Milestone 2 est supprimé.
+- `Resource` transporte un identifiant `R.string` au lieu d'un texte, pour que
+  le ViewModel choisisse le message sans jamais détenir de `Context`.
+
+**Vérifié sur l'émulateur, de bout en bout**
+
+- Lancement non connecté → `LoginActivity`.
+- Inscription → `MainActivity`, aucun `PERMISSION_DENIED`.
+- `users/{uid}` contient `nom`, `ville`, `dateInscription` ; le téléphone est
+  bien dans `users/{uid}/prive/contact` et nulle part ailleurs.
+- `dateInscription` correspond au `createTime` du document à la milliseconde :
+  c'est bien le serveur qui a daté, pas l'appareil.
+- Déconnexion → `LoginActivity` ; reconnexion → `MainActivity`.
+- Mauvais mot de passe → « Email ou mot de passe incorrect ».
+- Champ vide → « Ce champ est obligatoire », avec **zéro appel réseau** : la
+  validation côté client court-circuite avant Firebase.
+
+**Règles vérifiées par sept cas (API REST, indépendamment de l'application)**
+
+| Cas | Attendu | Obtenu |
+|---|---|---|
+| lire son propre profil | 404 (autorisé, absent) | 404 |
+| créer son propre profil | 200 | 200 |
+| écrire son contact privé | 200 | 200 |
+| écrire le profil d'autrui | 403 | 403 |
+| lire `trajets` | 403 | 403 |
+| supprimer son profil | 403 | 403 |
+| lire le contact privé d'autrui | 403 | 403 |
+
+**Pièges rencontrés**
+
+- Le presse-papiers n'est PAS partagé avec le panneau navigateur intégré :
+  `Ctrl+V` n'y fait rien, silencieusement. Quatre tentatives de publication des
+  règles ont ainsi « réussi » sans rien changer.
+- `UID` est une variable **en lecture seule** dans bash : l'affecter échoue en
+  silence et laisse la valeur du système. Un test a ainsi visé le mauvais
+  document.
+- Git Bash réécrit les chemins de type `/sdcard/...` ; il faut
+  `MSYS_NO_PATHCONV=1` pour `adb shell`.
+- La console Firebase ne charge pas ses appels d'API dans un panneau étroit :
+  l'éditeur de règles apparaissait vide alors que des règles existaient.
+
+**À finir**
+
+- Les règles déployées sont fonctionnellement identiques au fichier du dépôt,
+  mais saisies au clavier dans la console (commentaires sans accents, sans
+  indentation). Dès que `firebase login` sera fait, un
+  `firebase deploy --only firestore:rules` redéploiera le fichier exact et
+  supprimera cet écart.
+- Un document de test orphelin subsiste dans `users/` : la règle interdit la
+  suppression, il faut passer par la console. Conséquence assumée de
+  `allow delete: if false`.
+
+---
 
 ### Milestone 2 — 2026-11-30
 
