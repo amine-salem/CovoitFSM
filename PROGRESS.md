@@ -6,6 +6,18 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 1 — terminé le 2026-11-30.**
+
+Fondations en place : `Resource<T>`, les trois modèles, les chemins Firestore,
+la validation des saisies, la liste des villes et les messages d'erreur
+français. 20 tests unitaires passent sur la JVM, sans émulateur ni réseau.
+Aucune dépendance Firebase n'est encore ajoutée — c'est voulu, pour que ces
+briques soient vérifiées isolément.
+
+**Prochain : Milestone 2 — Firebase.**
+
+---
+
 **Milestone 0 — terminé le 2026-11-30.**
 
 Projet Android créé à la main (sans l'assistant d'Android Studio), avec des
@@ -22,7 +34,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | # | Milestone | État |
 |---|---|---|
 | 0 | Environnement, dépôt Git, application vide | **terminé** |
-| 1 | Fondations : structure, dépendances, navigation initiale | à faire |
+| 1 | Fondations : structure, dépendances, modèles, validation | **terminé** |
 | 2 | Firebase : projet, connexion, premier test Firestore | à faire |
 | 3 | Authentification : inscription, connexion, déconnexion, état | à faire |
 | 4 | Profil étudiant : affichage et modification | à faire |
@@ -39,6 +51,48 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 1 — 2026-11-30
+
+Branche `feature/foundations`.
+
+**Ajouté**
+
+- `androidx.lifecycle` 2.11.1 (ViewModel + LiveData), version lue sur le dépôt
+  Maven de Google. Rien d'autre : `RecyclerView` attend le Milestone 6, quand
+  il servira réellement.
+- `ui/common/Resource.java` — immuable, un seul champ d'état fait foi, donc
+  « chargement » et « erreur » ne peuvent pas être vrais en même temps.
+  `estVide()` distingue « aucun résultat » (un succès) d'une erreur.
+- `data/model/` — `Utilisateur`, `Trajet`, `Reservation`. Noms de champs
+  identiques au cahier des charges. `java.util.Date` plutôt que
+  `com.google.firebase.Timestamp` : Firestore convertit automatiquement, et
+  cela garde le modèle compilable sans dépendance Firebase.
+- `data/firestore/CheminsFirestore.java` — constantes de chemins et de champs.
+  Nommée ainsi pour ne pas masquer `java.util.Collections`.
+- `util/Validation.java` — Java pur, sans `Context` ni API Android. En
+  particulier `android.util.Patterns.EMAIL_ADDRESS` est évité : il vaut `null`
+  dans un test JVM.
+- `res/values/villes.xml` — liste fermée des 24 villes, source unique.
+- `res/values/erreurs.xml` — messages d'erreur français.
+
+**Vérifié**
+
+- `:app:assembleDebug` + `:app:testDebugUnitTest` : **BUILD SUCCESSFUL**.
+- **20 tests, 0 échec, 0 erreur** — `ValidationTest` 14, `TrajetTest` 3,
+  `ReservationTest` 3. Les tests portent surtout sur les bornes (0/1 et 6/7
+  places, prix 0 et -0,001, date exactement égale à maintenant).
+- D11 et D8 sont couverts par des tests : état « terminé » dérivé de la date,
+  et identifiant de réservation déterministe.
+
+**Non fait volontairement**
+
+- Aucun écran ni navigation : les huit Activities arrivent avec leurs
+  fonctionnalités (M3 à M8), pas en coquilles vides.
+- Les champs `id` / `uid` des modèles devront être annotés `@DocumentId` au
+  Milestone 2, sinon Firestore les écrirait en double comme champs ordinaires.
+
+---
 
 ### Milestone 0 — 2026-11-30
 

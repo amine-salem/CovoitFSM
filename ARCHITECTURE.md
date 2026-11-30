@@ -68,6 +68,22 @@ Volontairement pas un package. Elle a trois domiciles :
 Un package `domain/` ne contenant que des classes de passe-plat serait de la
 sur-ingénierie. On extraira une classe quand une règle le méritera vraiment.
 
+### Conventions de nommage
+
+- **Français** pour tout ce qui porte un sens métier : classes du modèle
+  (`Trajet`, `Reservation`, `Utilisateur`), champs (`villeDepart`,
+  `placesRestantes`), méthodes métier (`estReservable`), messages
+  utilisateur. Les noms de champs Firestore sont imposés par le cahier des
+  charges et ne doivent jamais être traduits.
+- **Anglais** pour les noms de patrons techniques reconnaissables
+  (`Resource`, `ViewModel`, `Repository`), afin que la documentation Android
+  et les recherches en ligne restent exploitables.
+- Les classes utilitaires ont un constructeur privé et ne sont jamais
+  instanciées.
+- L'instant courant est **toujours passé en paramètre**, jamais lu via
+  `new Date()` à l'intérieur d'une règle métier : une méthode qui lit
+  l'horloge ne peut pas être testée de façon reproductible.
+
 ## 3. Structure du projet
 
 ```
@@ -93,7 +109,7 @@ CovoitFSM/
         │   ├── data/
         │   │   ├── model/        Utilisateur, Trajet, Reservation
         │   │   ├── repository/   Auth-, Utilisateur-, Trajet-, ReservationRepository
-        │   │   └── firestore/    FirestoreLiveData, Collections
+        │   │   └── firestore/    FirestoreLiveData, CheminsFirestore
         │   └── util/             Validation, DateUtils, Villes
         └── res/layout/  activity_login.xml ... item_trajet.xml
 ```
