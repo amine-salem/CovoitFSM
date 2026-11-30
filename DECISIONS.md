@@ -1,0 +1,196 @@
+# Journal des décisions — CovoitFSM
+
+Chaque décision importante, avec les options envisagées et le raisonnement.
+On ne re-discute pas une décision enregistrée ici ; on l'amende explicitement.
+
+Format : **Décision / Options / Choix / Raisonnement / Compromis / Statut**
+
+---
+
+## D1 — Architecture : couches simples ou MVVM ?
+
+- **Options** : (a) les Activities appellent les repositories directement avec
+  des callbacks ; (b) MVVM léger : `ViewModel` + `LiveData`, sans framework
+  d'injection ni classes « use case » ; (c) Clean Architecture complète avec
+  Hilt et use cases.
+- **Choix** : **(b) MVVM léger.**
+- **Raisonnement** : les deux problèmes qui font vraiment mal dans une
+  application Firestore sont la **rotation** (requête relancée, état perdu) et
+  les **fuites de listeners**. `ViewModel` + `LiveData` sensible au cycle de vie
+  les corrigent structurellement, et non en se souvenant d'être prudent.
+  (c) serait de la sur-ingénierie pour un projet étudiant.
+- **Compromis** : un concept de plus à apprendre avant le premier écran, plus la
+  dépendance `androidx.lifecycle`. L'option (a) démarre plus vite mais fait
+  réécrire le même code de nettoyage huit fois.
+- **Statut** : approuvée le 2026-11-30.
+
+## D2 — compileSdk / targetSdk / minSdk
+
+- **Options** : (a) utiliser `android-37.0`, déjà installé ; (b) télécharger
+  l'API 36 et s'aligner strictement sur le cahier des charges.
+- **Choix** : **compileSdk 37, targetSdk 36, minSdk 26.**
+- **Raisonnement** : seul `android-37.0` est installé, et le SDK ne dispose pas
+  de `cmdline-tools`, donc aucune plateforme ne peut être installée depuis le
+  terminal. `targetSdk` n'est qu'une déclaration de manifeste et ne nécessite
+  aucun téléchargement : on respecte donc la promesse « API 36 » du cahier des
+  charges sans étape manuelle. API 37 est exactement le maximum documenté
+  d'AGP 9.5.
+- **Compromis** : `compileSdk` est 37 et non 36. Pour s'aligner, installer
+  l'API 36 via le SDK Manager et changer une ligne de `app/build.gradle.kts`.
+- **Statut** : approuvée le 2026-11-30, amendée le même jour (voir ci-dessus :
+  l'option (b) avait été approuvée, puis écartée faute de `cmdline-tools`).
+
+## D3 — Types de retour des repositories
+
+- **Options** : (a) exposer les types Firebase (`Task<T>`, `Query`) jusqu'à
+  l'Activity ; (b) `LiveData<Resource<T>>` en lecture et `Task<Void>` en
+  écriture ; (c) une interface de callback par repository.
+- **Choix** : **(b)**, avec une petite classe `Resource<T>` portant
+  `{ LOADING | SUCCESS | ERROR }` + données + message.
+- **Raisonnement** : les états chargement / vide / succès / erreur sont exigés.
+  Sans `Resource`, cela devient trois booléens dispersés par écran plus une
+  chaîne d'erreur nullable, et les états se désynchronisent.
+- **Compromis** : une classe de plus. En échange, tous les écrans traitent
+  l'état de façon identique.
+- **Statut** : approuvée le 2026-11-30.
+
+## D4 — Stratégie de branches Git
+
+- **Choix** : `main` toujours compilable ; une branche `feature/*` par
+  milestone, créée **au démarrage** de ce milestone, fusionnée avec
+  `git merge --no-ff` puis supprimée.
+- **Raisonnement** : `--no-ff` garde un commit de fusion visible par
+  fonctionnalité, donc `git log --graph` raconte l'histoire du projet — utile à
+  la soutenance. Les branches créées à la demande font que `git branch` reflète
+  toujours la réalité.
+- **Compromis** : historique un peu plus chargé qu'avec des fusions
+  fast-forward.
+- **Statut** : approuvée le 2026-11-30. Détails dans `GIT_WORKFLOW.md`.
+
+## D5 — Dépôt distant
+
+- **Choix** : GitHub, dépôt **privé**, créé avec `gh` **après** le premier
+  commit local.
+- **Raisonnement** : voir `git remote add` et `push -u` avec du contenu réel
+  plutôt qu'un dépôt vide ; un dépôt privé évite les questions de publication
+  de travaux notés. On pourra le rendre public à la soutenance.
+- **Statut** : approuvée le 2026-11-30.
+
+## D6 — `google-services.json` : committé ou ignoré ?
+
+- **Options** : (a) le committer ; (b) l'ignorer et documenter sa régénération.
+- **Choix** : **(b) ignoré.**
+- **Raisonnement** : ce n'est pas un secret au sens d'un mot de passe — il est
+  embarqué dans l'APK et la vraie protection reste les security rules. Mais il
+  identifie **votre** projet Firebase, et le committer dans un dépôt qui peut
+  devenir public invite des inconnus à consommer votre quota gratuit. L'ignorer
+  force aussi à documenter correctement la configuration Firebase.
+- **Compromis** : un `git clone` neuf ne compile pas avant d'avoir retéléchargé
+  le fichier depuis la console Firebase. À documenter dans `ARCHITECTURE.md`.
+- **Statut** : approuvée le 2026-11-30.
+
+## D7 — Où stocker les numéros de téléphone
+
+- **Problème** : les security rules Firestore autorisent la lecture **par
+  document, pas par champ**. L'exigence « le téléphone n'est visible qu'après
+  réservation » est donc **impossible à imposer** si `telephone` se trouve dans
+  `users/{uid}` à côté de `nom` et `ville`, comme le propose le cahier des
+  charges.
+- **Options** : (a) garder la structure du cahier des charges et masquer le
+  champ dans l'interface ; (b) copier le téléphone dans la réservation au
+  moment de réserver ; (c) document public + sous-document privé.
+- **Choix** : **chaque partie copie son propre numéro dans un document dont les
+  lecteurs sont déjà les bonnes personnes.**
+  - `users/{uid}/prive/contact.telephone` — copie maître, propriétaire seul.
+  - `trajets/{id}/prive/contact.telephoneConducteur` — écrit par le
+    **conducteur** à la publication ; lisible par qui possède une réservation.
+  - `reservations/{...}.telephonePassager` — écrit par le **passager** à la
+    réservation ; lisible par ce passager et le conducteur du trajet.
+- **Raisonnement** : l'option (a) n'est pas de la sécurité, n'importe quel
+  étudiant lit le document complet avec le SDK. L'option (b) telle quelle est
+  **irréalisable** : c'est le passager qui crée la réservation, il devrait donc
+  **écrire** le numéro du conducteur alors qu'il n'a pas le droit de le **lire**
+  — pour copier une valeur il faut d'abord pouvoir la lire. Faire copier à
+  chacun son propre numéro supprime la boucle, et couvre F10 dans les **deux**
+  sens (le conducteur doit aussi appeler ses passagers).
+- **Compromis** : le numéro est stocké en plusieurs endroits. Modifier son
+  numéro dans `ProfilActivity` laisse les copies des trajets déjà publiés
+  périmées. La copie maître reste `users/{uid}/prive/contact` et un conducteur
+  peut légitimement rafraîchir ses propres trajets actifs — travail à planifier,
+  pas gratuit.
+- **Statut** : approuvée le 2026-11-30. Écart documenté par rapport au modèle de
+  données du cahier des charges ; les noms de champs sont inchangés.
+
+## D8 — Identifiant déterministe des réservations
+
+- **Choix** : `reservations/{trajetId}_{passagerId}` au lieu d'un identifiant
+  auto-généré.
+- **Raisonnement** : les security rules **ne savent pas exécuter de requête** ;
+  elles ne peuvent que vérifier un chemin exact avec `exists()` / `get()`. Sans
+  identifiant déterministe, la règle qui protège le téléphone du conducteur est
+  inexprimable. Effet de bord gratuit : une double réservation par le même
+  passager devient structurellement impossible (collision d'identifiant).
+- **Compromis** : un passager ne peut réserver qu'une place par trajet — ce qui
+  correspond à F6 (« réserver **une** place »).
+- **Statut** : approuvée le 2026-11-30.
+
+## D9 — Annulation d'un trajet avec réservations confirmées (F9)
+
+- **Options** : (a) trajet `annulé`, réservations inchangées ; (b) cascade
+  atomique ; (c) interdire l'annulation s'il existe des réservations.
+- **Choix** : **(b)** — trajet vers `annulé` et toutes ses réservations
+  `confirmée` vers `annulée`, dans un seul `WriteBatch`.
+- **Raisonnement** : une seule source de vérité, les passagers voient l'état
+  réel dans « Mes réservations », et le batch est atomique donc jamais
+  à moitié appliqué.
+- **Compromis** : `annulée` signifie alors à la fois « le passager a annulé » et
+  « le conducteur a annulé le trajet ». Si l'interface doit les distinguer, il
+  faudra une valeur supplémentaire.
+- **Statut** : approuvée le 2026-11-30.
+
+## D10 — Modification d'un trajet
+
+- **Choix** : **pas de modification dans le MVP.** Le conducteur annule et
+  republie.
+- **Raisonnement** : la table des acteurs du cahier des charges mentionne
+  « modifier », mais la modification **ne fait pas partie des dix
+  fonctionnalités MVP** (F3 publie, F9 annule). Conséquence très utile : la
+  seule mise à jour qu'un conducteur peut faire sur un trajet est de passer
+  `statut` à `annulé`, ce qui rend les security rules nettement plus strictes.
+- **Compromis** : une faute de frappe dans le point de rencontre oblige à
+  annuler les réservations existantes.
+- **Statut** : approuvée le 2026-11-30.
+
+## D11 — Qui termine un trajet ?
+
+- **Problème** : sans serveur ni tâche planifiée, rien ne peut faire passer un
+  trajet à `terminé` quand son heure de départ est dépassée.
+- **Options** : (a) dériver de la date ; (b) le conducteur marque le trajet
+  terminé ; (c) écriture paresseuse par le premier client qui lit le trajet.
+- **Choix** : **(a) dérivé de `dateHeure`, jamais stocké.** Les recherches
+  filtrent `statut == "actif"` **ET** `dateHeure > maintenant` ; l'interface
+  affiche « terminé » comme libellé calculé.
+- **Raisonnement** : (c) obligerait les rules à laisser n'importe qui écrire
+  dans le trajet d'autrui — exactement le trou qu'on veut fermer. (b) dépend de
+  la mémoire du conducteur, donc le filtre de date reste nécessaire de toute
+  façon : on se retrouverait avec les deux mécanismes.
+- **Compromis** : le champ stocké ne contient donc que `actif` ou `annulé` —
+  écart documenté par rapport aux trois valeurs du cahier des charges, la
+  troisième étant calculée. Nécessite un index composite Firestore.
+- **Statut** : approuvée le 2026-11-30.
+
+---
+
+## Défauts adoptés sans décision formelle
+
+Points mineurs, tranchés par défaut raisonnable et documentés ici.
+
+| Point | Défaut retenu | Base |
+|---|---|---|
+| Réserver son propre trajet | Interdit (rules + bouton masqué) | hypothèse |
+| Plusieurs places pour un passager | Non, une seule | F6 « réserver une place » |
+| Vérification de l'adresse email | Hors MVP | O6 est une option du cahier des charges |
+| Statuts de réservation | `confirmée` / `annulée` uniquement | modèle de données |
+| Liste des villes | `Spinner` alimenté par une `string-array`, pas de saisie libre | Firestore filtre sur égalité exacte : « sousse » et « Sousse » ne renverraient rien |
+| Hors connexion | Le cache Firestore sert les **lectures** ; une **transaction échoue** sans réseau, donc réserver affiche une erreur explicite en français | sémantique des transactions Firestore |
+| Icône de lancement | Icône système par défaut pour l'instant, à soigner au Milestone 11 | choix de périmètre |
