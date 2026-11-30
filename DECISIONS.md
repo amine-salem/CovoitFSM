@@ -179,6 +179,36 @@ Format : **Décision / Options / Choix / Raisonnement / Compromis / Statut**
   troisième étant calculée. Nécessite un index composite Firestore.
 - **Statut** : approuvée le 2026-11-30.
 
+## D12 — Configuration du projet Firebase
+
+- **Projet** : `covoitfsm` (identifiant permanent).
+- **Google Analytics** : **désactivé**. Il ajoute des SDK et des obligations de
+  consentement dont un MVP n'a aucun besoin, et l'activer imposait d'accepter
+  en plus les conditions Google Analytics.
+- **Cloud Firestore, édition Standard** : l'édition Enterprise est payante et
+  n'apporte rien ici.
+- **Emplacement : `europe-west8` (Milan)** — **permanent, non modifiable**.
+  C'est la région Firestore la plus proche de la Tunisie (Tunis–Milan environ
+  600 km, contre environ 1 600 km pour la Belgique). L'écart réel se compte en
+  dizaines de millisecondes : le choix est défendable, pas décisif.
+- **Règles de départ : mode production** (`allow read, write: if false`).
+  Le mode test ouvrirait la base à tout le monde pendant 30 jours. Les vraies
+  règles arrivent au Milestone 10 ; d'ici là, tout est refusé, ce qui est la
+  bonne valeur par défaut.
+- **Sauvegardes planifiées** : non activées, elles exigent le plan payant
+  Blaze. Le projet reste sur le plan gratuit Spark.
+- **Authentification** : fournisseur `Email/Password` activé. Le lien par email
+  sans mot de passe reste désactivé : F1 demande email **et** mot de passe.
+
+**Conséquence utile pour tester** : avec des règles en mode production, une
+lecture depuis l'application doit renvoyer `PERMISSION_DENIED`. C'est le
+résultat **attendu** et il prouve trois choses d'un coup — la requête est
+partie, elle a trouvé le bon projet, et les règles sont appliquées. Une erreur
+`UNAVAILABLE` signifierait au contraire un problème de réseau ou de
+configuration.
+
+**Statut** : appliquée le 2026-11-30.
+
 ---
 
 ## Défauts adoptés sans décision formelle
