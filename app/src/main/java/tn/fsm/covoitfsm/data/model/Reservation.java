@@ -1,5 +1,7 @@
 package tn.fsm.covoitfsm.data.model;
 
+import com.google.firebase.firestore.DocumentId;
+
 import java.util.Date;
 
 /**
@@ -29,7 +31,14 @@ public class Reservation {
      *  décomposition reste non ambiguë. */
     private static final String SEPARATEUR = "_";
 
-    /** Annoté {@code @DocumentId} au Milestone 2. */
+    /**
+     * Alimenté depuis le nom du document. Ici l'annotation évite une
+     * incohérence particulièrement vicieuse : l'identifiant portant déjà
+     * {@code trajetId} et {@code passagerId}, un champ {@code id} écrit à part
+     * pourrait contredire le nom du document, et la règle de sécurité ne
+     * regarde que le nom.
+     */
+    @DocumentId
     private String id;
 
     private String trajetId;

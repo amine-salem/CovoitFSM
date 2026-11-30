@@ -1,5 +1,7 @@
 package tn.fsm.covoitfsm.data.model;
 
+import com.google.firebase.firestore.DocumentId;
+
 import java.util.Date;
 
 /**
@@ -19,9 +21,13 @@ public class Utilisateur {
 
     /**
      * Identifiant du document, qui est aussi l'uid Firebase Authentication.
-     * Il sera annoté {@code @DocumentId} au Milestone 2 ; sans cette
-     * annotation, Firestore l'écrirait comme un champ ordinaire en double.
+     *
+     * <p>{@code @DocumentId} dit à Firestore d'alimenter ce champ depuis le
+     * NOM du document à la lecture, et de ne jamais l'écrire comme champ. Sans
+     * l'annotation, chaque document porterait son identifiant en double : une
+     * fois comme nom, une fois comme donnée — et les deux pourraient diverger.
      */
+    @DocumentId
     private String uid;
 
     private String nom;
