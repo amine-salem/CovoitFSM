@@ -3,4 +3,5 @@
 // to the root project itself (the root project produces no artifact).
 plugins {
     alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.google.services) apply false
 }

@@ -6,6 +6,18 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 2 — terminé le 2026-11-30.**
+
+Projet Firebase `covoitfsm` créé, application Android enregistrée sous
+`tn.fsm.covoitfsm`, authentification Email/Password activée, base Cloud
+Firestore créée à Milan en mode production. L'application compile avec Firebase
+et atteint réellement le serveur : la lecture revient en `PERMISSION_DENIED`,
+ce qui est le résultat attendu tant que les règles ne sont pas écrites.
+
+**Prochain : Milestone 3 — authentification.**
+
+---
+
 **Milestone 1 — terminé le 2026-11-30.**
 
 Fondations en place : `Resource<T>`, les trois modèles, les chemins Firestore,
@@ -35,7 +47,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 |---|---|---|
 | 0 | Environnement, dépôt Git, application vide | **terminé** |
 | 1 | Fondations : structure, dépendances, modèles, validation | **terminé** |
-| 2 | Firebase : projet, connexion, premier test Firestore | à faire |
+| 2 | Firebase : projet, connexion, premier test Firestore | **terminé** |
 | 3 | Authentification : inscription, connexion, déconnexion, état | à faire |
 | 4 | Profil étudiant : affichage et modification | à faire |
 | 5 | Publication d'un trajet : écran, validation, écriture | à faire |
@@ -51,6 +63,50 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 2 — 2026-11-30
+
+Branche `feature/firebase`.
+
+**Console Firebase** — voir D12 pour le détail et les raisons.
+
+**Code**
+
+- Plugin `com.google.gms.google-services` 4.6.0 et BOM Firebase 35.2.0. Le BOM
+  ne télécharge rien : il impose des versions cohérentes entre `firebase-auth`
+  et `firebase-firestore`, qui sont donc déclarés **sans** version.
+- `@DocumentId` sur `Utilisateur.uid`, `Trajet.id` et `Reservation.id` — dette
+  annoncée au Milestone 1, maintenant réglée.
+- `CovoitApp` : configuration du cache persistant Firestore, dans la classe
+  `Application` et non dans une Activity, qui rejouerait la configuration à
+  chaque rotation.
+- Permissions `INTERNET` et `ACCESS_NETWORK_STATE` déclarées explicitement.
+- `MainActivity` : test de connexion temporaire, lecture forcée sur
+  `Source.SERVER` pour que le cache local ne puisse pas faire « réussir » un
+  test qui n'a touché aucun réseau.
+
+**Vérifié**
+
+- `:app:assembleDebug` + `:app:testDebugUnitTest` : **BUILD SUCCESSFUL**, aucun
+  avertissement. AGP 9.5 et google-services 4.6.0 fonctionnent ensemble, ce qui
+  n'était pas documenté.
+- Les 20 tests unitaires passent toujours : Firebase n'a rien cassé dans la
+  couche de logique pure.
+- APK : 13,4 Mo contre 6,7 Mo avant Firebase.
+- Sur l'émulateur, écran et logcat concordent :
+  `PERMISSION_DENIED: Missing or insufficient permissions`. La requête a donc
+  atteint Milan, trouvé le projet, et les règles l'ont refusée.
+
+**Deux pièges rencontrés, à connaître**
+
+- `adb install` puis `am start` sur une application **déjà lancée** ne rejoue
+  pas `onCreate()` : le diagnostic ne s'exécutait pas. Il faut
+  `adb shell am force-stop` avant.
+- `addOnFailureListener(this, ...)` est la variante **liée à l'Activity** : elle
+  ne délivre rien tant que l'Activity est arrêtée. Écran de l'émulateur en
+  veille = aucun callback, et un log absent qui ressemble à un bug.
+
+---
 
 ### Milestone 1 — 2026-11-30
 

@@ -1,5 +1,7 @@
 package tn.fsm.covoitfsm.data.model;
 
+import com.google.firebase.firestore.DocumentId;
+
 import java.util.Date;
 
 /**
@@ -17,7 +19,8 @@ public class Trajet {
     public static final String STATUT_ACTIF = "actif";
     public static final String STATUT_ANNULE = "annulé";
 
-    /** Annoté {@code @DocumentId} au Milestone 2. */
+    /** Alimenté depuis le nom du document, jamais écrit comme champ. */
+    @DocumentId
     private String id;
 
     private String conducteurId;
