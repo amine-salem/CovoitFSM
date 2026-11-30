@@ -1,0 +1,21 @@
+# Normalise line endings in the REPOSITORY (always LF) while letting each
+# machine check out what it prefers. This is why we do not set core.autocrlf:
+# .gitattributes travels with the repo, a global setting does not.
+* text=auto eol=lf
+
+# Windows-only scripts must keep CRLF or cmd.exe can misread them.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# gradlew is a shell script: LF even on Windows, or Git Bash/CI will fail.
+gradlew text eol=lf
+
+# Binary files Git must never try to "fix".
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ttf binary
+*.keystore binary
+*.jks binary
