@@ -87,6 +87,43 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 
 ## Journal
 
+### Dette technique soldée — 2026-12-05
+
+`firebase login` effectué, puis
+`firebase deploy --only firestore:rules --project covoitfsm`.
+
+Les règles déployées sont désormais **le fichier `firestore.rules` du dépôt**,
+commentaires français compris, et non plus la version saisie au clavier dans la
+console. Le dépôt redevient la source de vérité : une règle se modifie en
+éditant le fichier, en le committant, puis en le déployant.
+
+Au passage, la CLI **compile** les règles avant de les envoyer
+(« rules file firestore.rules compiled successfully »). Une faute de syntaxe
+est donc attrapée avant le déploiement, ce que le copier-coller dans la console
+ne garantissait pas.
+
+**Huit cas revérifiés après déploiement**, dont un nouveau : modifier
+`dateInscription` est refusé (403). L'immuabilité de ce champ est donc prouvée
+directement, et non plus déduite du fait qu'une mise à jour normale passe.
+
+| Cas | Attendu | Obtenu |
+|---|---|---|
+| lire son propre profil | 404 | 404 |
+| créer son propre profil | 200 | 200 |
+| écrire son contact privé | 200 | 200 |
+| écrire le profil d'autrui | 403 | 403 |
+| lire le contact privé d'autrui | 403 | 403 |
+| lire `trajets` | 403 | 403 |
+| supprimer son profil | 403 | 403 |
+| **modifier `dateInscription`** | **403** | **403** |
+
+**Reste ouvert** : le test sur **appareil réel** exigé par le cahier des
+charges. Reporté volontairement ; à faire avant la soutenance, et de
+préférence avant le Milestone 7, puisque c'est la transaction de réservation
+qui souffrira le plus d'un vrai réseau (latence, coupures).
+
+---
+
 ### Milestone 4 — 2026-12-05
 
 Branche `feature/profile`.
@@ -192,16 +229,8 @@ adverses.
 - La console Firebase ne charge pas ses appels d'API dans un panneau étroit :
   l'éditeur de règles apparaissait vide alors que des règles existaient.
 
-**À finir**
-
-- Les règles déployées sont fonctionnellement identiques au fichier du dépôt,
-  mais saisies au clavier dans la console (commentaires sans accents, sans
-  indentation). Dès que `firebase login` sera fait, un
-  `firebase deploy --only firestore:rules` redéploiera le fichier exact et
-  supprimera cet écart.
-- Un document de test orphelin subsiste dans `users/` : la règle interdit la
-  suppression, il faut passer par la console. Conséquence assumée de
-  `allow delete: if false`.
+**À finir** — ~~écart entre les règles déployées et le fichier du dépôt~~
+**résolu le 2026-12-05** (voir ci-dessous).
 
 ---
 
