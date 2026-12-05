@@ -138,6 +138,7 @@ trajets/{id}
 
 trajets/{id}/prive/contact
     telephoneConducteur  string  écrit par le conducteur à la publication
+    conducteurId         string  voir ci-dessous : nécessaire, pas redondant
 
 reservations/{trajetId}_{passagerId}      <- identifiant DÉTERMINISTE
     trajetId          string
@@ -150,6 +151,18 @@ reservations/{trajetId}_{passagerId}      <- identifiant DÉTERMINISTE
 Les noms et significations des champs du cahier des charges sont conservés.
 Les deux ajouts (sous-collections `prive/contact`, identifiant déterministe)
 sont justifiés dans `DECISIONS.md` (D7, D8).
+
+### Pourquoi `conducteurId` est dupliqué sur le contact du trajet
+
+Le trajet parent porte déjà `conducteurId`, donc le répéter semble inutile. La
+raison tient au fonctionnement des règles : dans un `WriteBatch`, **chaque
+écriture est évaluée contre l'état antérieur au lot**. Quand la règle du
+sous-document s'exécute, le trajet parent n'existe pas encore, et un
+`get(/trajets/{id})` échouerait systématiquement.
+
+En portant `conducteurId`, le document se valide tout seul :
+`request.resource.data.conducteurId == request.auth.uid`. C'est une duplication
+assumée, imposée par le moteur de règles et non par le modèle métier.
 
 ## 5. Le parcours d'une réservation
 

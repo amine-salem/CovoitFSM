@@ -6,6 +6,17 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 5 — terminé le 2026-12-05.**
+
+Publication d'un trajet fonctionnelle. Les règles `trajets` sont déployées et
+vérifiées par quatorze cas. Un trajet publié depuis l'application contient bien
+`placesRestantes == placesTotal`, et son téléphone de conducteur est
+inaccessible à un autre étudiant sans réservation.
+
+**Prochain : Milestone 6 — recherche et liste des trajets.**
+
+---
+
 **Milestone 4 — terminé le 2026-12-05.**
 
 Écran de profil fonctionnel : les deux documents (profil public et contact
@@ -73,7 +84,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 2 | Firebase : projet, connexion, premier test Firestore | **terminé** |
 | 3 | Authentification : inscription, connexion, déconnexion, état | **terminé** |
 | 4 | Profil étudiant : affichage et modification | **terminé** |
-| 5 | Publication d'un trajet : écran, validation, écriture | à faire |
+| 5 | Publication d'un trajet : écran, validation, écriture | **terminé** |
 | 6 | Recherche de trajets : filtres, RecyclerView, détail | à faire |
 | 7 | Réservations : transaction, temps réel, annulation | à faire |
 | 8 | Mes trajets / mes réservations, passagers, annulation conducteur | à faire |
@@ -86,6 +97,72 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 5 — 2026-12-05
+
+Branche `feature/trip-publication`.
+
+**Règles `trajets` écrites AVANT le code**, déployées, puis éprouvées par REST.
+Quatorze cas, dont sept refus où chaque requête ne casse qu'une seule règle :
+
+| Cas | Attendu | Obtenu |
+|---|---|---|
+| trajet valide | 200 | 200 |
+| `conducteurId` est quelqu'un d'autre | 403 | 403 |
+| `placesRestantes != placesTotal` | 403 | 403 |
+| `placesTotal = 7` | 403 | 403 |
+| date déjà passée | 403 | 403 |
+| ville de départ == ville d'arrivée | 403 | 403 |
+| prix négatif | 403 | 403 |
+| `statut` autre que `actif` | 403 | 403 |
+| lire la liste des trajets | 200 | 200 |
+| modifier un trajet | 403 | 403 |
+| supprimer un trajet | 403 | 403 |
+| écrire son contact de trajet | 200 | 200 |
+| lire son contact de trajet | 200 | 200 |
+| écrire en se faisant passer pour un autre | 403 | 403 |
+
+Écrire les règles d'abord change la boucle de retour : chaque cas se vérifie en
+quelques secondes par REST, au lieu d'exiger un écran, une compilation, une
+installation et une saisie à l'émulateur.
+
+**Écrit**
+
+- `TrajetRepository.publier` — lit le téléphone du conducteur dans son propre
+  profil, puis écrit trajet + contact dans un `WriteBatch`. C'est ce qui rend
+  la décision D7 réalisable : **chacun copie son propre numéro**. Un passager
+  ne pourrait pas écrire celui du conducteur, puisqu'il n'a pas le droit de le
+  lire.
+- Publication refusée si le conducteur n'a pas de numéro : mieux vaut un
+  message clair qu'un trajet que personne ne pourra joindre (F10 cassé sans
+  avertissement).
+- `ContactTrajet` porte `conducteurId` — duplication imposée par le moteur de
+  règles, expliquée dans `ARCHITECTURE.md`.
+- `PublierTrajetViewModel` détient la date choisie : dans un champ d'Activity,
+  une rotation d'écran l'effacerait.
+- `Validation.nombreEntier` / `nombreDecimal`, avec acceptation de la virgule
+  française.
+
+**Vérifié sur l'émulateur**
+
+- Trajet publié : Monastir → Sfax, 2026-12-06 08:00 (heure locale), 4/4 places,
+  `statut` `actif`, aucun `PERMISSION_DENIED`.
+- Un **autre** étudiant reçoit 403 en lisant le téléphone du conducteur, faute
+  de réservation. C'est l'exigence centrale du cahier des charges vérifiée en
+  pratique, pas seulement sur le papier.
+- 25 tests unitaires passent.
+
+**Défaut de méthode à noter** : `adb input text` avale la virgule, donc
+« 12,500 » est devenu `12500`. Le test manuel n'a donc jamais exercé le
+séparateur décimal français. La conversion a été déplacée dans `Validation` et
+couverte par des tests unitaires — un outil de test qui déforme silencieusement
+l'entrée est pire qu'un test absent.
+
+**Données de test laissées en place** : le trajet `test-ok-1` (créé par REST)
+et le trajet publié depuis l'application serviront de jeu d'essai au
+Milestone 6.
+
+---
 
 ### Dette technique soldée — 2026-12-05
 
