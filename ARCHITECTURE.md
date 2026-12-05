@@ -109,7 +109,7 @@ CovoitFSM/
         │   ├── data/
         │   │   ├── model/        Utilisateur, Trajet, Reservation
         │   │   ├── repository/   Auth-, Utilisateur-, Trajet-, ReservationRepository
-        │   │   └── firestore/    FirestoreLiveData, CheminsFirestore
+        │   │   └── firestore/    DocumentLiveData, Reponse, CheminsFirestore
         │   └── util/             Validation, DateUtils, Villes
         └── res/layout/  activity_login.xml ... item_trajet.xml
 ```
@@ -210,13 +210,22 @@ seul `WriteBatch` atomique.
 ## 6. Temps réel
 
 ```
-Firestore --onEvent(snapshot)--> FirestoreLiveData --setValue--> Activity.observe
+Firestore --onEvent(snapshot)--> DocumentLiveData --setValue--> Activity.observe
 ```
 
-`FirestoreLiveData` est une petite sous-classe de `LiveData` qui enregistre
+`DocumentLiveData` est une petite sous-classe de `LiveData` qui enregistre
 `addSnapshotListener` dans **`onActive()`** et appelle `registration.remove()`
 dans **`onInactive()`**. Un `LiveData` est actif tant que l'Activity qui
 l'observe est entre `onStart()` et `onStop()`.
+
+Il publie une `Reponse<T>` à trois états : **présent**, **absent** ou
+**erreur**. « Absent » n'est pas une erreur — un document qui n'existe pas est
+une réponse valide, et c'est ainsi qu'on détecte un compte sans profil.
+
+Quand un écran a besoin de plusieurs documents, c'est le ViewModel qui les
+recombine avec un `MediatorLiveData`, et non l'Activity : le profil étudiant
+tient dans deux documents (public et privé) que l'utilisateur doit voir comme
+un seul formulaire.
 
 Ce seul mécanisme résout deux problèmes de cycle de vie :
 

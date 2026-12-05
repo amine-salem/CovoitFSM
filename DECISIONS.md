@@ -209,6 +209,50 @@ configuration.
 
 **Statut** : appliquée le 2026-11-30.
 
+## D13 — Deux types de résultat : `Reponse` et `Resource`
+
+- **Problème** : `Resource<T>` vit dans `ui.common` et transporte un
+  identifiant `R.string`, donc un choix d'affichage. Si `DocumentLiveData`
+  l'utilisait, la couche **données** dépendrait de la couche **interface** —
+  l'inverse exact du sens des dépendances de `ARCHITECTURE.md`.
+- **Options** : (a) déplacer `Resource` dans un package neutre ; (b) laisser la
+  couche données renvoyer un type à elle, traduit par le ViewModel.
+- **Choix** : **(b)**. `data.firestore.Reponse<T>` est neutre — données,
+  absence, ou exception brute. Le ViewModel le traduit en `Resource<T>`.
+- **Raisonnement** : un repository n'a pas à décider quel texte français
+  l'utilisateur verra. L'option (a) aurait mis une classe portant des
+  `R.string` dans un package neutre, ce qui déplace le problème sans le régler.
+- **Compromis** : deux types au lieu d'un, et une conversion à écrire dans
+  chaque ViewModel. En échange, la règle de dépendance tient vraiment.
+- **Statut** : appliquée le 2026-12-05.
+
+## D14 — `TraducteurErreur`, un seul endroit qui connaît les exceptions Firebase
+
+- **Choix** : extraire la traduction exception Firebase → message français dans
+  `ui.common.TraducteurErreur`, utilisée par tous les ViewModels.
+- **Raisonnement** : `ProfilViewModel` avait besoin des mêmes traductions que
+  `AuthViewModel`. Dupliquer garantissait qu'un jour les deux écrans diraient
+  des choses différentes pour la même panne.
+- **Compromis assumé** : cette classe importe des types Firebase alors qu'elle
+  est dans `ui`. La règle « l'UI ignore Firebase » vise les **Activities** ;
+  choisir un message est une décision d'interface, et concentrer cette
+  connaissance dans un fichier vaut mieux que l'éparpiller.
+- **Statut** : appliquée le 2026-12-05.
+
+## D15 — Bornes de validation dupliquées entre client et règles
+
+- **Constat** : `Validation.NOM_MIN/NOM_MAX` (3 et 60) répètent les bornes
+  écrites dans `firestore.rules`. C'est une duplication réelle, et rien ne
+  l'empêche de diverger.
+- **Choix** : l'assumer et la documenter des deux côtés plutôt que de
+  supprimer l'une des deux.
+- **Raisonnement** : les deux contrôles ont des rôles différents (D7, section
+  « validation vs règles »). Supprimer le contrôle client donnerait un refus
+  serveur incompréhensible ; supprimer la règle rendrait la limite
+  contournable. Les garder alignés est une servitude, pas un défaut de
+  conception.
+- **Statut** : appliquée le 2026-12-05.
+
 ---
 
 ## Défauts adoptés sans décision formelle
