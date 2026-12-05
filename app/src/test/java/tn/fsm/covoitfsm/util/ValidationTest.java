@@ -37,6 +37,32 @@ public class ValidationTest {
         assertTrue(Validation.champRempli("  a  "));
     }
 
+    // ------------------------------------------------------------------- nom
+
+    @Test
+    public void nomValide_accepteLesBornesDesReglesFirestore() {
+        assertTrue(Validation.nomValide("Ali"));                       // 3, minimum
+        assertTrue(Validation.nomValide("Mohamed Amine Salem"));
+        assertTrue(Validation.nomValide(repeter("a", 60)));            // 60, maximum
+    }
+
+    @Test
+    public void nomValide_refuseTropCourtOuTropLong() {
+        assertFalse(Validation.nomValide("Al"));                       // 2
+        assertFalse(Validation.nomValide(repeter("a", 61)));           // 61
+        assertFalse(Validation.nomValide(null));
+        // Les espaces ne comptent pas : " ab " fait 2 caracteres utiles.
+        assertFalse(Validation.nomValide("  ab  "));
+    }
+
+    private static String repeter(String motif, int fois) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < fois; i++) {
+            b.append(motif);
+        }
+        return b.toString();
+    }
+
     // ----------------------------------------------------------------- email
 
     @Test
