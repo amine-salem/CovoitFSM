@@ -12,6 +12,11 @@
     <string name="erreur_nom_obligatoire">Veuillez saisir votre nom complet</string>
     <string name="erreur_ville_obligatoire">Veuillez choisir votre ville d\'origine</string>
     <string name="erreur_mot_de_passe_court">Le mot de passe doit contenir au moins 6 caractères</string>
+    <string name="erreur_nom_longueur">Le nom doit contenir entre 3 et 60 caractères</string>
+
+    <!-- Profil -->
+    <string name="erreur_session_expiree">Session expirée. Reconnectez-vous.</string>
+    <string name="erreur_profil_absent">Aucun profil n\'est associé à ce compte. Contactez l\'administrateur.</string>
 
     <!-- Authentification -->
     <string name="erreur_email_deja_utilise">Cette adresse email est déjà utilisée</string>

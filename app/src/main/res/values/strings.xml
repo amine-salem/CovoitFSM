@@ -19,6 +19,12 @@
     <!-- Accueil -->
     <string name="accueil_connecte">Connecté : %1$s</string>
     <string name="action_se_deconnecter">Se déconnecter</string>
+    <string name="action_mon_profil">Mon profil</string>
+
+    <!-- Profil -->
+    <string name="titre_profil">Mon profil</string>
+    <string name="action_enregistrer">Enregistrer</string>
+    <string name="profil_enregistre">Profil enregistré</string>
 
     <!-- Divers -->
     <string name="chargement">Chargement…</string>

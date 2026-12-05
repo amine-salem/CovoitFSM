@@ -56,6 +56,25 @@ public final class Validation {
         // Classe utilitaire : jamais instanciée.
     }
 
+    /**
+     * Bornes du nom. Elles doivent rester IDENTIQUES à celles de
+     * {@code firestore.rules} (« nom.size() >= 3 && nom.size() <= 60 ») :
+     * si le client est plus permissif que les règles, l'utilisateur reçoit un
+     * refus serveur incompréhensible au lieu d'une erreur claire ; s'il est
+     * plus strict, on interdit des noms que la base accepterait.
+     */
+    public static final int NOM_MIN = 3;
+    public static final int NOM_MAX = 60;
+
+    /** Nom complet accepté par les règles de sécurité. */
+    public static boolean nomValide(String nom) {
+        if (!champRempli(nom)) {
+            return false;
+        }
+        int longueur = nom.trim().length();
+        return longueur >= NOM_MIN && longueur <= NOM_MAX;
+    }
+
     /** Champ obligatoire : ni nul, ni vide, ni uniquement des espaces. */
     public static boolean champRempli(String valeur) {
         return valeur != null && !valeur.trim().isEmpty();

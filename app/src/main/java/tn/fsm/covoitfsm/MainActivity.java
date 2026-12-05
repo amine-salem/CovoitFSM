@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import tn.fsm.covoitfsm.ui.auth.AuthViewModel;
 import tn.fsm.covoitfsm.ui.auth.LoginActivity;
+import tn.fsm.covoitfsm.ui.profil.ProfilActivity;
 
 /**
  * Écran d'accueil, et aiguillage sur l'état d'authentification.
@@ -41,6 +42,12 @@ public class MainActivity extends AppCompatActivity {
             viewModel.deconnecter();
             allerConnexion();
         });
+
+        // Pas de CLEAR_TASK ici, contrairement a l'aiguillage d'authentification :
+        // le profil s'empile normalement au-dessus de l'accueil, et « retour »
+        // doit y ramener.
+        findViewById(R.id.boutonProfil).setOnClickListener(v ->
+                startActivity(new Intent(this, ProfilActivity.class)));
     }
 
     @Override
