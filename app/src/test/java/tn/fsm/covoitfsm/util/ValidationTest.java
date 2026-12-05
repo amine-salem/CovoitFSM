@@ -1,6 +1,8 @@
 package tn.fsm.covoitfsm.util;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -147,6 +149,36 @@ public class ValidationTest {
         assertFalse(Validation.prixValide(-0.001));
         assertFalse(Validation.prixValide(Double.NaN));
         assertFalse(Validation.prixValide(Double.POSITIVE_INFINITY));
+    }
+
+    // -------------------------------------------------- conversion de saisie
+
+    @Test
+    public void nombreEntier_convertitOuRefuse() {
+        assertEquals(Integer.valueOf(4), Validation.nombreEntier("4"));
+        assertEquals(Integer.valueOf(4), Validation.nombreEntier("  4 "));
+        assertNull(Validation.nombreEntier(""));
+        assertNull(Validation.nombreEntier(null));
+        assertNull(Validation.nombreEntier("quatre"));
+        assertNull(Validation.nombreEntier("4.5"));
+    }
+
+    @Test
+    public void nombreDecimal_accepteLaVirguleFrancaise() {
+        // Le clavier francais et tunisien produit une virgule, et
+        // Double.valueOf ne la comprend pas : refuser « 12,500 » serait une
+        // faute d'ergonomie deguisee en validation.
+        assertEquals(12.5, Validation.nombreDecimal("12,5"), 0.0001);
+        assertEquals(12.5, Validation.nombreDecimal("12.5"), 0.0001);
+        assertEquals(0.0, Validation.nombreDecimal("0"), 0.0001);
+    }
+
+    @Test
+    public void nombreDecimal_refuseCeQuiNEstPasUnNombre() {
+        assertNull(Validation.nombreDecimal(""));
+        assertNull(Validation.nombreDecimal(null));
+        assertNull(Validation.nombreDecimal("gratuit"));
+        assertNull(Validation.nombreDecimal("12,5,5"));
     }
 
     // ---------------------------------------------------------------- villes

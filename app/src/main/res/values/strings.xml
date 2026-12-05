@@ -20,6 +20,19 @@
     <string name="accueil_connecte">Connecté : %1$s</string>
     <string name="action_se_deconnecter">Se déconnecter</string>
     <string name="action_mon_profil">Mon profil</string>
+    <string name="action_publier_trajet">Publier un trajet</string>
+
+    <!-- Publication d'un trajet -->
+    <string name="titre_publier">Publier un trajet</string>
+    <string name="champ_ville_depart">Ville de départ</string>
+    <string name="champ_ville_arrivee">Ville d\'arrivée</string>
+    <string name="champ_places">Nombre de places (1 à 6)</string>
+    <string name="champ_prix">Prix par place (TND)</string>
+    <string name="champ_point_rencontre">Point de rencontre</string>
+    <string name="action_choisir_date">Date : %1$s</string>
+    <string name="action_choisir_heure">Heure : %1$s</string>
+    <string name="action_publier">Publier</string>
+    <string name="trajet_publie">Trajet publié</string>
 
     <!-- Profil -->
     <string name="titre_profil">Mon profil</string>

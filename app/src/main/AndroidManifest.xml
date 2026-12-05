@@ -37,6 +37,10 @@
             android:name=".ui.profil.ProfilActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.trajets.PublierTrajetActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>

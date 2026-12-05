@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider;
 import tn.fsm.covoitfsm.ui.auth.AuthViewModel;
 import tn.fsm.covoitfsm.ui.auth.LoginActivity;
 import tn.fsm.covoitfsm.ui.profil.ProfilActivity;
+import tn.fsm.covoitfsm.ui.trajets.PublierTrajetActivity;
 
 /**
  * Écran d'accueil, et aiguillage sur l'état d'authentification.
@@ -48,6 +49,9 @@ public class MainActivity extends AppCompatActivity {
         // doit y ramener.
         findViewById(R.id.boutonProfil).setOnClickListener(v ->
                 startActivity(new Intent(this, ProfilActivity.class)));
+
+        findViewById(R.id.boutonPublierTrajet).setOnClickListener(v ->
+                startActivity(new Intent(this, PublierTrajetActivity.class)));
     }
 
     @Override
