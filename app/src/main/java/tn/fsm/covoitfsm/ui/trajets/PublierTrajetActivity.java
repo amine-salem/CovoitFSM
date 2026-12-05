@@ -49,6 +49,7 @@ public class PublierTrajetActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_publier_trajet);
+        tn.fsm.covoitfsm.ui.common.Bords.appliquer(findViewById(R.id.racine));
         setTitle(R.string.titre_publier);
 
         viewModel = new ViewModelProvider(this).get(PublierTrajetViewModel.class);

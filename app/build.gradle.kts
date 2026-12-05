@@ -50,6 +50,7 @@ dependencies {
     implementation(libs.constraintlayout)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.lifecycle.livedata)
+    implementation(libs.recyclerview)
 
     // platform(...) applique le BOM : il ne telecharge rien, il impose les
     // versions des bibliotheques Firebase declarees juste en dessous.
