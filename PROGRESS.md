@@ -6,6 +6,18 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 4 — terminé le 2026-12-05.**
+
+Écran de profil fonctionnel : les deux documents (profil public et contact
+privé) sont lus en temps réel et présentés comme un seul formulaire, et la
+modification les réécrit atomiquement. `DocumentLiveData` est en place, donc le
+mécanisme temps réel dont dépend l'affichage des places restantes (F6) est déjà
+construit et éprouvé.
+
+**Prochain : Milestone 5 — publication d'un trajet.**
+
+---
+
 **Milestone 3 — terminé le 2026-11-30.**
 
 Inscription, connexion et déconnexion fonctionnent de bout en bout sur
@@ -60,7 +72,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 1 | Fondations : structure, dépendances, modèles, validation | **terminé** |
 | 2 | Firebase : projet, connexion, premier test Firestore | **terminé** |
 | 3 | Authentification : inscription, connexion, déconnexion, état | **terminé** |
-| 4 | Profil étudiant : affichage et modification | à faire |
+| 4 | Profil étudiant : affichage et modification | **terminé** |
 | 5 | Publication d'un trajet : écran, validation, écriture | à faire |
 | 6 | Recherche de trajets : filtres, RecyclerView, détail | à faire |
 | 7 | Réservations : transaction, temps réel, annulation | à faire |
@@ -74,6 +86,52 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 4 — 2026-12-05
+
+Branche `feature/profile`.
+
+**Écrit**
+
+- `data/firestore/DocumentLiveData` — un document Firestore observé en temps
+  réel. Le listener est enregistré dans `onActive()` et retiré dans
+  `onInactive()`, donc sa durée de vie est liée structurellement à la
+  visibilité de l'écran : la fuite de listener devient impossible, elle n'est
+  pas seulement « évitée avec discipline ».
+- `data/firestore/Reponse<T>` — résultat neutre à trois états (présent, absent,
+  erreur). Voir D13 : la couche données ne doit pas dépendre de `ui.common`.
+- `ui/common/TraducteurErreur` — extrait d'`AuthViewModel` (D14).
+- `ProfilViewModel` — recombine les deux documents avec un `MediatorLiveData`.
+- `ProfilActivity` + `activity_profil.xml`, 8e écran du cahier des charges.
+- `Validation.nomValide` avec `NOM_MIN`/`NOM_MAX` alignés sur les règles (D15).
+
+**Vérifié sur l'émulateur**
+
+- L'écran affiche `nom` et `ville` (depuis `users/{uid}`) et `telephone`
+  (depuis `users/{uid}/prive/contact`) comme un seul formulaire ; le `Spinner`
+  se positionne correctement sur la ville enregistrée.
+- Modification de `nom` **et** `telephone` en une sauvegarde : les deux
+  documents sont à jour, aucun `PERMISSION_DENIED`.
+- **`dateInscription` est resté identique** (`2026-11-30T22:00:15.300Z`) alors
+  que `updateTime` est passé au 2026-12-05. C'est la preuve que `update()` et
+  non `set()` était le bon choix : `set()` aurait effacé le champ et la règle
+  `request.resource.data.dateInscription == resource.data.dateInscription`
+  aurait refusé l'écriture.
+- Nom trop court (« Al ») → « Le nom doit contenir entre 3 et 60 caractères »,
+  **zéro** écriture tentée, document inchangé.
+- 22 tests unitaires passent.
+
+**Points de conception notés**
+
+- Les champs ne sont pré-remplis qu'une seule fois. Le profil étant observé en
+  temps réel, recopier chaque mise à jour dans les champs effacerait la saisie
+  en cours de l'utilisateur.
+- Une erreur sur le contact privé n'est pas bloquante : on affiche le profil
+  avec un téléphone vide plutôt que de refuser l'écran entier pour un champ.
+- Le cas « compte sans profil », laissé ouvert au Milestone 3, est désormais
+  détecté et affiché (`Reponse.ABSENT`).
+
+---
 
 ### Milestone 3 — 2026-11-30
 

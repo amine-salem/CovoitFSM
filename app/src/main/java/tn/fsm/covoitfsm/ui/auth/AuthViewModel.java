@@ -7,18 +7,13 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
-import com.google.firebase.FirebaseNetworkException;
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
-import com.google.firebase.auth.FirebaseAuthInvalidUserException;
-import com.google.firebase.auth.FirebaseAuthUserCollisionException;
-import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FirebaseFirestoreException;
 
 import tn.fsm.covoitfsm.R;
 import tn.fsm.covoitfsm.data.repository.AuthRepository;
 import tn.fsm.covoitfsm.data.repository.UtilisateurRepository;
 import tn.fsm.covoitfsm.ui.common.Resource;
+import tn.fsm.covoitfsm.ui.common.TraducteurErreur;
 import tn.fsm.covoitfsm.util.Validation;
 
 /**
@@ -209,32 +204,6 @@ public class AuthViewModel extends ViewModel {
      */
     private Resource<String> traduire(Exception erreur) {
         Log.w(TAG, "Echec authentification", erreur);
-        return Resource.erreur(codeMessage(erreur), erreur.getMessage());
-    }
-
-    @StringRes
-    private int codeMessage(Exception erreur) {
-        if (erreur instanceof FirebaseAuthWeakPasswordException) {
-            return R.string.erreur_mot_de_passe_court;
-        }
-        if (erreur instanceof FirebaseAuthUserCollisionException) {
-            return R.string.erreur_email_deja_utilise;
-        }
-        // Firebase renvoie aussi cette exception pour un email inconnu, afin de
-        // ne pas révéler quels comptes existent. Le message français est donc
-        // volontairement ambigu : « email ou mot de passe incorrect ».
-        if (erreur instanceof FirebaseAuthInvalidCredentialsException
-                || erreur instanceof FirebaseAuthInvalidUserException) {
-            return R.string.erreur_identifiants_invalides;
-        }
-        if (erreur instanceof FirebaseNetworkException) {
-            return R.string.erreur_reseau;
-        }
-        if (erreur instanceof FirebaseFirestoreException
-                && ((FirebaseFirestoreException) erreur).getCode()
-                == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-            return R.string.erreur_permission;
-        }
-        return R.string.erreur_inconnue;
+        return Resource.erreur(TraducteurErreur.messagePour(erreur), erreur.getMessage());
     }
 }
