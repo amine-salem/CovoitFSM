@@ -12,29 +12,40 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:textSize="18sp"
-        app:layout_constraintBottom_toTopOf="@id/boutonProfil"
+        app:layout_constraintBottom_toTopOf="@id/boutonPublierTrajet"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_chainStyle="packed" />
 
     <Button
-        android:id="@+id/boutonProfil"
+        android:id="@+id/boutonPublierTrajet"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
+        android:text="@string/action_publier_trajet"
+        app:layout_constraintBottom_toTopOf="@id/boutonProfil"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/texteSession" />
+
+    <Button
+        android:id="@+id/boutonProfil"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:text="@string/action_mon_profil"
         app:layout_constraintBottom_toTopOf="@id/boutonDeconnexion"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/texteSession" />
+        app:layout_constraintTop_toBottomOf="@id/boutonPublierTrajet" />
 
     <Button
         android:id="@+id/boutonDeconnexion"
         style="?attr/borderlessButtonStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
         android:text="@string/action_se_deconnecter"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
