@@ -1,5 +1,7 @@
 package tn.fsm.covoitfsm.util;
 
+import androidx.annotation.Nullable;
+
 import java.util.Date;
 import java.util.regex.Pattern;
 
@@ -126,6 +128,42 @@ public final class Validation {
      */
     public static boolean motDePasseValide(String motDePasse) {
         return motDePasse != null && motDePasse.length() >= MOT_DE_PASSE_MIN;
+    }
+
+    /**
+     * Convertit un champ texte en entier, ou {@code null} si ce n'en est pas
+     * un. Une saisie non numérique est une erreur de validation, pas une
+     * exception à laisser remonter.
+     */
+    @Nullable
+    public static Integer nombreEntier(String valeur) {
+        if (!champRempli(valeur)) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(valeur.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Convertit un champ texte en décimal.
+     *
+     * <p>La virgule est acceptée comme séparateur : c'est celui du clavier
+     * français et tunisien, et {@code Double.valueOf} ne la comprend pas.
+     * Refuser « 12,500 » serait une faute d'ergonomie déguisée en validation.
+     */
+    @Nullable
+    public static Double nombreDecimal(String valeur) {
+        if (!champRempli(valeur)) {
+            return null;
+        }
+        try {
+            return Double.valueOf(valeur.trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** Prix positif ou nul — un trajet gratuit est autorisé. */
