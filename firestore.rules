@@ -81,5 +81,95 @@ service cloud.firestore {
         allow read, write: if estProprietaire(uid);
       }
     }
+
+    // -------------------------------------------------------------------------
+    // Trajets : trajets/{trajetId}
+    //
+    // Lisibles par tout étudiant connecté : F4 impose de pouvoir chercher parmi
+    // les trajets publiés. Le téléphone du conducteur n'est donc PAS ici, mais
+    // dans le sous-document privé plus bas.
+    // -------------------------------------------------------------------------
+    match /trajets/{trajetId} {
+
+      function donnees() {
+        return request.resource.data;
+      }
+
+      function champsAttendus() {
+        return donnees().keys().hasOnly([
+          'conducteurId', 'villeDepart', 'villeArrivee', 'dateHeure',
+          'placesTotal', 'placesRestantes', 'prixParPlace', 'pointRencontre',
+          'statut'
+        ]);
+      }
+
+      function valeursValides() {
+        return donnees().villeDepart is string
+               && donnees().villeArrivee is string
+               && donnees().villeDepart != donnees().villeArrivee
+               && donnees().dateHeure is timestamp
+               // Un trajet déjà parti ne doit pas pouvoir être publié. On
+               // compare à request.time, l'heure du SERVEUR : l'horloge d'un
+               // téléphone peut être fausse ou modifiée exprès.
+               && donnees().dateHeure > request.time
+               && donnees().placesTotal is int
+               && donnees().placesTotal >= 1
+               && donnees().placesTotal <= 6
+               && donnees().prixParPlace is number
+               && donnees().prixParPlace >= 0
+               && donnees().pointRencontre is string
+               && donnees().pointRencontre.size() > 0
+               && donnees().statut == 'actif';
+      }
+
+      allow read: if estConnecte();
+
+      // À la création, places restantes == places totales. C'est l'invariant
+      // que la transaction de réservation (Milestone 7) défendra ensuite ;
+      // l'imposer ici évite qu'un trajet naisse déjà incohérent.
+      allow create: if estProprietaire(donnees().conducteurId)
+                    && champsAttendus()
+                    && valeursValides()
+                    && donnees().placesRestantes == donnees().placesTotal;
+
+      // Encore refusé : la mise à jour de placesRestantes arrive avec la
+      // transaction de réservation (M7), et l'annulation avec M8. Tant que la
+      // fonctionnalité n'existe pas, la règle reste fermée.
+      allow update: if false;
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Téléphone du conducteur : trajets/{trajetId}/prive/contact
+      //
+      // Écrit par le conducteur à la publication, lisible par lui et par tout
+      // passager ayant une réservation sur ce trajet (F10, décision D7).
+      //
+      // Le document porte lui-même conducteurId, ce qui peut sembler redondant
+      // avec le trajet. C'est nécessaire : dans un WriteBatch, chaque écriture
+      // est évaluée contre l'état AVANT le lot, donc un get() sur le trajet
+      // échouerait — il n'existe pas encore au moment où cette règle s'exécute.
+      // Valider la donnée entrante évite cette dépendance.
+      //
+      // La lecture par un passager repose sur exists() et un chemin EXACT :
+      // c'est précisément pour cela que les réservations ont un identifiant
+      // déterministe (décision D8). Les règles ne savent pas faire de requête.
+      // -----------------------------------------------------------------------
+      match /prive/contact {
+
+        function aUneReservation() {
+          return estConnecte()
+                 && exists(/databases/$(database)/documents/reservations/$(trajetId + '_' + request.auth.uid));
+        }
+
+        allow read: if estProprietaire(resource.data.conducteurId) || aUneReservation();
+
+        allow create, update: if estProprietaire(request.resource.data.conducteurId)
+                              && request.resource.data.keys()
+                                   .hasOnly(['conducteurId', 'telephoneConducteur'])
+                              && request.resource.data.telephoneConducteur is string;
+
+        allow delete: if false;
+      }
+    }
   }
 }
