@@ -47,6 +47,7 @@ public class ProfilActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profil);
+        tn.fsm.covoitfsm.ui.common.Bords.appliquer(findViewById(R.id.racine));
         setTitle(R.string.titre_profil);
 
         viewModel = new ViewModelProvider(this).get(ProfilViewModel.class);

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Les pluriels sont une ressource à part, et pas une concaténation, parce que
+    la règle d'accord dépend de la langue. En français, 0 et 1 prennent le
+    singulier ; en anglais, seul 1 le prend. Écrire « place(s) » marcherait
+    mais serait du bricolage visible par l'utilisateur.
+-->
+<resources>
+    <plurals name="trajet_places_restantes">
+        <item quantity="one">%1$d place libre — %2$.2f TND</item>
+        <item quantity="other">%1$d places libres — %2$.2f TND</item>
+    </plurals>
+
+    <plurals name="detail_places_restantes">
+        <item quantity="one">%1$d place restante sur %2$d</item>
+        <item quantity="other">%1$d places restantes sur %2$d</item>
+    </plurals>
+</resources>

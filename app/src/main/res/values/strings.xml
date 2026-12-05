@@ -39,6 +39,23 @@
     <string name="action_enregistrer">Enregistrer</string>
     <string name="profil_enregistre">Profil enregistré</string>
 
+    <!-- Recherche et liste des trajets -->
+    <string name="titre_recherche">Trajets</string>
+    <string name="filtre_toutes_villes">Toutes les villes</string>
+    <string name="filtre_depart">Départ</string>
+    <string name="filtre_arrivee">Arrivée</string>
+    <string name="filtre_toutes_dates">Toutes les dates</string>
+    <string name="filtre_date">Date : %1$s</string>
+    <string name="action_rechercher">Rechercher</string>
+    <string name="trajet_ligne">%1$s → %2$s</string>
+
+    <!-- Détail d'un trajet -->
+    <string name="titre_detail">Détail du trajet</string>
+    <string name="detail_conducteur">Conducteur : %1$s</string>
+    <string name="detail_point_rencontre">Point de rencontre : %1$s</string>
+    <string name="detail_prix">Prix par place : %1$.2f TND</string>
+    <string name="detail_telephone_masque">Le numéro du conducteur sera visible après réservation</string>
+
     <!-- Divers -->
     <string name="chargement">Chargement…</string>
 </resources>

@@ -36,6 +36,7 @@ public class LoginActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
+        tn.fsm.covoitfsm.ui.common.Bords.appliquer(findViewById(R.id.racine));
 
         // ViewModelProvider rend le ViewModel au lieu d'en créer un nouveau
         // quand l'Activity est recréée (rotation). C'est tout l'intérêt : une

@@ -1,4 +1,49 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "trajets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "statut", "order": "ASCENDING" },
+        { "fieldPath": "dateHeure", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trajets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "statut", "order": "ASCENDING" },
+        { "fieldPath": "villeDepart", "order": "ASCENDING" },
+        { "fieldPath": "dateHeure", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trajets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "statut", "order": "ASCENDING" },
+        { "fieldPath": "villeArrivee", "order": "ASCENDING" },
+        { "fieldPath": "dateHeure", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trajets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "statut", "order": "ASCENDING" },
+        { "fieldPath": "villeDepart", "order": "ASCENDING" },
+        { "fieldPath": "villeArrivee", "order": "ASCENDING" },
+        { "fieldPath": "dateHeure", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "trajets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conducteurId", "order": "ASCENDING" },
+        { "fieldPath": "dateHeure", "order": "DESCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }

@@ -42,6 +42,7 @@ public class RegisterActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
+        tn.fsm.covoitfsm.ui.common.Bords.appliquer(findViewById(R.id.racine));
 
         viewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 

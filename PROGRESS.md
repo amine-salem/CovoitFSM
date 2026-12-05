@@ -6,6 +6,17 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 6 — terminé le 2026-12-05.**
+
+Recherche, liste et détail des trajets. Les cinq index composites sont
+déployés et chaque forme de requête est vérifiée. Deux défauts d'affichage
+trouvés et corrigés en cours de route, dont un qui touchait **tous** les
+écrans sans qu'on l'ait remarqué.
+
+**Prochain : Milestone 7 — réservation (transaction).**
+
+---
+
 **Milestone 5 — terminé le 2026-12-05.**
 
 Publication d'un trajet fonctionnelle. Les règles `trajets` sont déployées et
@@ -85,7 +96,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 3 | Authentification : inscription, connexion, déconnexion, état | **terminé** |
 | 4 | Profil étudiant : affichage et modification | **terminé** |
 | 5 | Publication d'un trajet : écran, validation, écriture | **terminé** |
-| 6 | Recherche de trajets : filtres, RecyclerView, détail | à faire |
+| 6 | Recherche de trajets : filtres, RecyclerView, détail | **terminé** |
 | 7 | Réservations : transaction, temps réel, annulation | à faire |
 | 8 | Mes trajets / mes réservations, passagers, annulation conducteur | à faire |
 | 9 | Contact : récupération autorisée du numéro, composeur | à faire |
@@ -97,6 +108,71 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 6 — 2026-12-05
+
+Branche `feature/trip-search`.
+
+**Index composites.** Une requête Firestore sans index ne ralentit pas : elle
+**échoue**. Les filtres étant facultatifs, il existe quatre formes de requête,
+donc quatre index — plus un pour « mes trajets » (Milestone 8). Ils sont
+déclarés dans `firestore.indexes.json` et déployés depuis le dépôt, comme les
+règles.
+
+Les cinq formes vérifiées par requêtes REST structurées :
+
+| Requête | Résultats |
+|---|---|
+| sans filtre | 3 |
+| ville de départ seule | 3 |
+| ville d'arrivée seule (Sfax) | 2 — Ben Arous correctement exclu |
+| départ + arrivée | 2 |
+| arrivée sans correspondance (Tozeur) | 0, et non une erreur |
+
+**Écrit**
+
+- `QueryLiveData` — équivalent de `DocumentLiveData` pour une collection.
+  Quand un passager réservera (M7), la liste des autres se mettra à jour
+  seule.
+- `TrajetRepository.rechercher` — ajoute toujours `statut == actif` et
+  `dateHeure > maintenant`. C'est la décision D11 rendue concrète : « terminé »
+  n'étant jamais stocké, un trajet déjà parti est exclu par la requête.
+- `RechercheViewModel` — les filtres sont eux-mêmes un `LiveData`, et
+  `switchMap` abandonne la requête précédente. Sans cela, chaque recherche
+  laisserait un listener Firestore actif derrière elle.
+- `TrajetAdapter` + `item_trajet.xml`, pluriels français dans `plurals.xml`.
+- `MainActivity` devient l'écran de recherche ; les actions secondaires
+  passent dans le menu de la barre d'outils.
+- `TrajetDetailActivity` (F5) — affiche le nom du conducteur, lu dans son
+  profil public, et dit explicitement que le téléphone ne sera visible
+  qu'après réservation.
+
+**Deux défauts trouvés en regardant l'écran, pas les logs**
+
+1. **Barre de filtres invisible, cachée derrière la barre d'outils.** Cause
+   réelle : depuis Android 15, une application visant un SDK récent est
+   dessinée **bord à bord** — sa fenêtre occupe tout l'écran, barres système
+   comprises. Sans traitement des marges, le haut du contenu passe dessous.
+   Le défaut touchait **tous** les écrans ; il était invisible sur le profil
+   parce que son titre interne, masqué lui aussi, faisait doublon avec celui
+   de la barre d'outils. Corrigé une fois pour toutes par `ui/common/Bords`.
+   Première hypothèse — un `match_parent` fautif dans un `LinearLayout` — était
+   **fausse** : le correctif n'a rien changé aux positions mesurées, ce qui a
+   permis de l'écarter au lieu de s'y accrocher.
+2. **Bouton de filtre par date vide.** Son libellé est écrit par un
+   observateur de `jourChoisi`, un `LiveData` sans valeur initiale — donc
+   jamais notifié. Un `LiveData` vide ne déclenche rien ; il faut lui donner
+   une valeur, fût-elle nulle.
+
+**Non vérifié**
+
+Le choix d'une ville **depuis l'interface** n'a pas pu être automatisé : les
+listes déroulantes de `Spinner` s'ouvrent dans une fenêtre pop-up que les taps
+scriptés n'atteignent pas de façon fiable. La logique sous-jacente est
+vérifiée par les requêtes REST ci-dessus, et le câblage se réduit à « position
+0 → aucun filtre, sinon la ville ». À confirmer d'un doigt sur l'écran.
+
+---
 
 ### Milestone 5 — 2026-12-05
 

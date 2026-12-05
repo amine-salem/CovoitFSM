@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Les actions secondaires passent dans le menu de la barre d'outils : l'écran
+    principal est la recherche, et des boutons empilés lui voleraient la place
+    qui doit revenir aux résultats.
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/menuPublier"
+        android:title="@string/action_publier_trajet" />
+
+    <item
+        android:id="@+id/menuProfil"
+        android:title="@string/action_mon_profil" />
+
+    <item
+        android:id="@+id/menuDeconnexion"
+        android:title="@string/action_se_deconnecter" />
+
+</menu>
