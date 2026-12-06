@@ -1,18 +1,22 @@
 package tn.fsm.covoitfsm.ui.trajets;
 
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 import tn.fsm.covoitfsm.R;
@@ -45,6 +49,11 @@ public class TrajetDetailActivity extends AppCompatActivity {
     private ProgressBar progression;
     private TextView texteErreur;
 
+    private LinearLayout blocConducteur;
+    private TextView texteNombrePassagers;
+    private LinearLayout listePassagers;
+    private Button boutonAnnulerTrajet;
+
     @Nullable private Trajet trajetCourant;
     private boolean jaiReserve;
 
@@ -70,6 +79,11 @@ public class TrajetDetailActivity extends AppCompatActivity {
         progression = findViewById(R.id.progression);
         texteErreur = findViewById(R.id.texteErreur);
 
+        blocConducteur = findViewById(R.id.blocConducteur);
+        texteNombrePassagers = findViewById(R.id.texteNombrePassagers);
+        listePassagers = findViewById(R.id.listePassagers);
+        boutonAnnulerTrajet = findViewById(R.id.boutonAnnulerTrajet);
+
         viewModel = new ViewModelProvider(this).get(TrajetDetailViewModel.class);
 
         String trajetId = getIntent().getStringExtra(EXTRA_TRAJET_ID);
@@ -87,7 +101,11 @@ public class TrajetDetailActivity extends AppCompatActivity {
             }
         });
 
+        boutonAnnulerTrajet.setOnClickListener(v -> confirmerAnnulationTrajet());
+
         viewModel.getTrajet().observe(this, this::afficherTrajet);
+        viewModel.getPassagers().observe(this, this::afficherPassagers);
+        viewModel.getEtatAnnulationTrajet().observe(this, this::afficherAnnulationTrajet);
         viewModel.getConducteur().observe(this, this::afficherConducteur);
         viewModel.getMaReservation().observe(this, this::afficherMaReservation);
         viewModel.getEtatAction().observe(this, this::afficherAction);
@@ -151,12 +169,24 @@ public class TrajetDetailActivity extends AppCompatActivity {
         }
 
         if (viewModel.estMonTrajet(trajetCourant)) {
-            texteStatutReservation.setText(R.string.detail_votre_trajet);
+            texteStatutReservation.setText(trajetCourant.estAnnule()
+                    ? R.string.trajet_statut_annule : R.string.detail_votre_trajet);
             texteStatutReservation.setVisibility(View.VISIBLE);
             boutonAction.setVisibility(View.GONE);
             texteTelephone.setVisibility(View.GONE);
+
+            // Les passagers et l'annulation n'existent que pour le conducteur.
+            blocConducteur.setVisibility(View.VISIBLE);
+            boutonAnnulerTrajet.setVisibility(
+                    trajetCourant.estAnnulable(new Date()) ? View.VISIBLE : View.GONE);
             return;
         }
+
+        // Et surtout : remis à GONE pour tout autre visiteur. Sans cette
+        // ligne, un passager qui ouvre un trajet après avoir consulté le sien
+        // verrait le bloc rester affiché — la vue est réutilisée, pas
+        // reconstruite.
+        blocConducteur.setVisibility(View.GONE);
 
         if (jaiReserve) {
             texteStatutReservation.setText(R.string.detail_vous_avez_reserve);
@@ -205,10 +235,114 @@ public class TrajetDetailActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Remplit la liste des passagers (F8) : nom et téléphone.
+     *
+     * <p>Le téléphone vient du document de réservation, pas du profil du
+     * passager. C'est la décision D7 à l'œuvre : chacun recopie son propre
+     * numéro à la réservation, et ce document n'est lisible que par ce
+     * passager et par le conducteur du trajet. L'exigence « téléphone visible
+     * seulement après réservation » tient donc par les règles, pas par un
+     * masquage d'interface.
+     */
+    private void afficherPassagers(Resource<List<TrajetDetailViewModel.Passager>> etat) {
+        // Vidé à chaque passage, puis reconstruit. Ajouter sans vider
+        // dupliquerait toute la liste au moindre changement temps réel.
+        listePassagers.removeAllViews();
+
+        if (!etat.estSucces() || etat.getDonnees() == null) {
+            return;
+        }
+
+        List<TrajetDetailViewModel.Passager> liste = etat.getDonnees();
+
+        if (liste.isEmpty()) {
+            // Le compteur est masqué, pas mis à zéro : « Aucun passager pour
+            // le moment » dit déjà tout, et le doubler d'un « 0 passager »
+            // serait du bruit.
+            //
+            // Cela évite aussi un faux pas visible : Android choisit la forme
+            // du pluriel selon la langue de L'APPAREIL, pas celle des
+            // chaînes. Sur un téléphone en anglais, zéro prend la forme
+            // « other » et l'interface française affiche « 0 passagers ».
+            texteNombrePassagers.setVisibility(View.GONE);
+            listePassagers.addView(ligneTexte(getString(R.string.detail_aucun_passager)));
+            return;
+        }
+
+        texteNombrePassagers.setVisibility(View.VISIBLE);
+        texteNombrePassagers.setText(getResources().getQuantityString(
+                R.plurals.detail_nombre_passagers, liste.size(), liste.size()));
+
+        for (TrajetDetailViewModel.Passager passager : liste) {
+            String nom = passager.getNom();
+            String telephone = passager.getReservation().getTelephonePassager();
+            listePassagers.addView(ligneTexte(getString(R.string.passager_ligne,
+                    nom == null ? getString(R.string.chargement) : nom,
+                    telephone == null ? "" : telephone)));
+        }
+    }
+
+    /** Une ligne de texte ajoutée par le code, au même format que les autres. */
+    private TextView ligneTexte(String texte) {
+        TextView vue = new TextView(this);
+        vue.setText(texte);
+        vue.setTextSize(16f);
+        vue.setGravity(Gravity.START);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = (int) (4 * getResources().getDisplayMetrics().density);
+        vue.setLayoutParams(params);
+        return vue;
+    }
+
+    /**
+     * Demande confirmation avant d'annuler le trajet (F9).
+     *
+     * <p>La confirmation n'est pas une politesse : les règles de sécurité
+     * refusent le retour de « annulé » à « actif », donc l'action est
+     * réellement définitive, et elle annule aussi les réservations des
+     * passagers. Un appui accidentel sur un bouton pleine largeur ne doit pas
+     * pouvoir faire cela.
+     */
+    private void confirmerAnnulationTrajet() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialogue_annuler_titre)
+                .setMessage(R.string.dialogue_annuler_message)
+                .setPositiveButton(R.string.dialogue_annuler_confirmer,
+                        (dialogue, bouton) -> viewModel.annulerTrajet())
+                .setNegativeButton(R.string.dialogue_annuler_retour, null)
+                .show();
+    }
+
+    private void afficherAnnulationTrajet(Resource<Boolean> etat) {
+        boolean enCours = etat.estChargement();
+        progression.setVisibility(enCours ? View.VISIBLE : View.GONE);
+        boutonAnnulerTrajet.setEnabled(!enCours);
+
+        if (etat.estErreur()) {
+            texteErreur.setText(etat.getMessageErreur());
+            texteErreur.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (etat.estSucces()) {
+            texteErreur.setVisibility(View.GONE);
+            Toast.makeText(this, R.string.trajet_annule_ok, Toast.LENGTH_SHORT).show();
+            // Pas de finish() : le trajet est observé en temps réel, donc
+            // l'écran se met à jour tout seul et montre « Annulé ». Le
+            // conducteur voit le résultat de son action au lieu d'être
+            // renvoyé en arrière sans confirmation visible.
+        }
+    }
+
     private void afficherErreur(int message) {
         progression.setVisibility(View.GONE);
         texteTelephone.setVisibility(View.GONE);
         boutonAction.setVisibility(View.GONE);
+        // Le bloc du conducteur aussi : proposer d'annuler un trajet qu'on
+        // n'a pas réussi à lire n'aurait aucun sens.
+        blocConducteur.setVisibility(View.GONE);
         texteErreur.setText(message);
         texteErreur.setVisibility(View.VISIBLE);
     }

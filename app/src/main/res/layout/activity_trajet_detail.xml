@@ -82,6 +82,57 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
+        <!--
+            Bloc visible du seul conducteur (F8, F9). Masque par defaut : il
+            apparait quand conducteurId == uid de l'appelant.
+
+            Pourquoi un LinearLayout rempli par le code et PAS un RecyclerView :
+            un RecyclerView dans un ScrollView se mesure sur une hauteur
+            illimitee, perd son recyclage et entre en conflit de defilement
+            avec son parent. Les regles plafonnent placesTotal a 6, donc il y a
+            au pire six lignes : le recyclage ne sert a rien ici, et l'eviter
+            supprime le probleme au lieu de le contourner.
+        -->
+        <LinearLayout
+            android:id="@+id/blocConducteur"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/titrePassagers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/detail_passagers_titre"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/texteNombrePassagers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/listePassagers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/boutonAnnulerTrajet"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/action_annuler_trajet"
+                android:textColor="?attr/colorError" />
+
+        </LinearLayout>
+
         <ProgressBar
             android:id="@+id/progression"
             android:layout_width="wrap_content"
