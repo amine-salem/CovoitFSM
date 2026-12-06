@@ -175,9 +175,18 @@ public class TrajetDetailActivity extends AppCompatActivity {
      */
     private void surContactConducteur(Reponse<ContactTrajet> reponse) {
         if (reponse.estErreur()) {
-            // Un refus ici signifie que la règle et l'écran ne sont plus
-            // d'accord sur qui a le droit de lire : à tracer, pas à ignorer.
-            Log.w(TAG, "Lecture du contact du conducteur refusee", reponse.getErreur());
+            // Un refus arrive normalement UNE fois : juste après une
+            // annulation. La règle retire l'accès dès que le statut passe à
+            // « annulée » (D21), et l'écouteur Firestore est encore en place
+            // l'instant d'après : il reçoit donc un PERMISSION_DENIED avant
+            // d'être retiré. Observé au Milestone 10, sans conséquence —
+            // l'écran remet la phrase masquée, puisque les données sont nulles.
+            //
+            // Un refus DURABLE, lui, voudrait dire que la règle et l'écran ne
+            // sont plus d'accord sur qui a le droit de lire. C'est pour celui-là
+            // que la trace reste.
+            Log.w(TAG, "Contact du conducteur non lisible (attendu juste apres une annulation)",
+                    reponse.getErreur());
         }
         ContactTrajet contact = reponse.getDonnees();
         telephoneConducteur = contact == null
