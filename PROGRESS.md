@@ -164,13 +164,29 @@ Les cinq formes vérifiées par requêtes REST structurées :
    jamais notifié. Un `LiveData` vide ne déclenche rien ; il faut lui donner
    une valeur, fût-elle nulle.
 
-**Non vérifié**
+**Filtre par ville vérifié depuis l'interface — 2026-12-06**
 
-Le choix d'une ville **depuis l'interface** n'a pas pu être automatisé : les
-listes déroulantes de `Spinner` s'ouvrent dans une fenêtre pop-up que les taps
-scriptés n'atteignent pas de façon fiable. La logique sous-jacente est
-vérifiée par les requêtes REST ci-dessus, et le câblage se réduit à « position
-0 → aucun filtre, sinon la ville ». À confirmer d'un doigt sur l'écran.
+Les taps scriptés n'atteignent pas la fenêtre pop-up d'un `Spinner`. La
+navigation au **pavé directionnel** y arrive, elle :
+`input tap` sur le spinner, puis `KEYCODE_DPAD_DOWN` autant de fois que
+nécessaire, puis `KEYCODE_ENTER`. À retenir pour les écrans suivants.
+
+| Étape | Résultat |
+|---|---|
+| sans filtre | 1 trajet |
+| arrivée = Bizerte (choisie à l'écran) | 0 trajet + « Aucun trajet ne correspond à votre recherche » |
+| arrivée = Nabeul (choisie à l'écran) | 0 trajet |
+| retour à « Toutes les villes » | 1 trajet de nouveau |
+
+Le filtre part donc bien de l'écran jusqu'à la requête, et son retrait rétablit
+les résultats. Le cas d'un filtre qui **correspond** (arrivée = Sfax → 2
+résultats) reste couvert par les requêtes REST : c'est le même chemin de code.
+
+**D11 confirmée toute seule.** Au lancement du 6 décembre, la liste ne montrait
+plus qu'un trajet au lieu de trois : les deux trajets du 6 décembre à 08:00
+étaient passés, et `dateHeure > maintenant` les a écartés sans que rien ni
+personne n'ait eu à écrire « terminé ». C'est exactement le comportement visé,
+observé par accident — la meilleure sorte de confirmation.
 
 ---
 
