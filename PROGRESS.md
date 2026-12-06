@@ -6,6 +6,16 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 7 — terminé le 2026-12-06.**
+
+Réservation et annulation fonctionnent de bout en bout, places restantes mises
+à jour en direct. Les règles sont vérifiées par une suite automatisée sur
+l'émulateur local, et la surréservation est démontrée impossible.
+
+**Prochain : Milestone 8 — mes trajets, mes réservations, passagers.**
+
+---
+
 **Milestone 6 — terminé le 2026-12-05.**
 
 Recherche, liste et détail des trajets. Les cinq index composites sont
@@ -97,7 +107,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 4 | Profil étudiant : affichage et modification | **terminé** |
 | 5 | Publication d'un trajet : écran, validation, écriture | **terminé** |
 | 6 | Recherche de trajets : filtres, RecyclerView, détail | **terminé** |
-| 7 | Réservations : transaction, temps réel, annulation | à faire |
+| 7 | Réservations : transaction, temps réel, annulation | **terminé** |
 | 8 | Mes trajets / mes réservations, passagers, annulation conducteur | à faire |
 | 9 | Contact : récupération autorisée du numéro, composeur | à faire |
 | 10 | Security rules et tests multi-utilisateurs | à faire |
@@ -108,6 +118,62 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 7 — 2026-12-06
+
+Branche `feature/reservations`. **La pièce maîtresse du projet.**
+
+**Vérifié sur l'émulateur Android, de bout en bout**
+
+- Réservation : « 2 places restantes sur 2 » devient « 1 place restante sur 2 »
+  en direct, le bouton passe à « Annuler ma réservation », aucun
+  `PERMISSION_DENIED`.
+- Annulation : retour à 2 places, `statut = annulée` dans Firestore, téléphone
+  du passager conservé.
+- Le singulier français est correct (« 1 place restante »), via `plurals`.
+
+**Pas de surréservation — démontré, pas supposé**
+
+Deux passagers partis de la MÊME lecture (une place restante) : le premier
+valide, le second est refusé. État final : 0 place, 1 réservation confirmée.
+Le second est d'ailleurs rejeté deux fois plutôt qu'une — la précondition de
+version échoue, ET l'arithmétique de la règle (`-1`) ne tient plus.
+
+**Le défaut qui a tout bloqué, et comment il a été trouvé**
+
+Toute première réservation était refusée. En production, le message se limite
+à « Missing or insufficient permissions » : aucune ligne, aucune cause. Quatre
+pistes ont été éliminées une à une (encodage du shell, encodage de `javac`,
+octets du fichier de règles, état du trajet) — chacune plausible, aucune
+coupable.
+
+L'émulateur local a donné la réponse en une exécution :
+
+```
+evaluation error at L240:22 for 'get', Null value error
+```
+
+La règle de lecture faisait `resource.data.passagerId`. Sur un document
+**inexistant**, `resource` vaut null : l'expression ne renvoie pas false, elle
+**échoue**, et la lecture est refusée. Or la transaction lit la réservation
+avant de la créer. Voir D17.
+
+Au passage, la même séance a révélé un second défaut, que rien dans
+l'application n'aurait signalé : un passager déjà inscrit pouvait décompter
+les places autant de fois qu'il voulait. La règle exige maintenant une
+**transition** d'état, pas seulement un état final.
+
+**Leçon de méthode.** Trois harnais de test avaient déjà déformé silencieusement
+leurs entrées dans ce projet (la virgule avalée par `adb`, `UID` en lecture
+seule dans bash, l'UTF-8 du shell). Ici, c'est l'inverse : l'outil était bon,
+mais trop pauvre en diagnostic. Un refus sans explication coûte plus cher
+qu'un échec bruyant.
+
+**Ajouté au dépôt** : `tests/regles/`, une suite exécutable contre
+l'émulateur — 9 cas pour la réservation et l'annulation, plus la démonstration
+de la course à la dernière place. Elle resservira au Milestone 10.
+
+---
 
 ### Milestone 6 — 2026-12-05
 

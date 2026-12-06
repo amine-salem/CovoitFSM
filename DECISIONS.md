@@ -253,6 +253,45 @@ configuration.
   conception.
 - **Statut** : appliquée le 2026-12-05.
 
+## D16 — Les règles se testent sur l'émulateur local, pas en production
+
+- **Problème** : en production, un refus se résume à « Missing or insufficient
+  permissions ». Aucune ligne, aucune cause. Isoler la condition fautive
+  supposait de déployer des règles affaiblies sur la base réelle.
+- **Choix** : **Firebase Local Emulator Suite** (`firebase emulators:start
+  --only firestore`), avec une suite de tests en Python dans `tests/regles/`.
+- **Raisonnement** : l'émulateur fait tourner le vrai moteur de règles et
+  donne la ligne ET la cause. Le défaut qui bloquait toute réservation a été
+  trouvé en une exécution :
+  `evaluation error at L240:22 for 'get', Null value error`. Affaiblir des
+  règles en production pour déboguer plus vite est exactement le raccourci à
+  ne pas prendre.
+- **Compromis** : le CLI Firebase exige un JDK **21 ou plus**, alors que
+  `JAVA_HOME` pointe ici sur un JDK 17. Il faut le forcer pour cette commande
+  (voir `tests/regles/README.md`).
+- **Statut** : appliquée le 2026-12-06.
+
+## D17 — Deux défauts de règles trouvés grâce à l'émulateur
+
+**a) Lire un document absent fait ÉCHOUER la règle, pas renvoyer false.**
+La règle de lecture faisait `resource.data.passagerId`. Sur un document
+inexistant, `resource` vaut null et l'expression lève une erreur : la lecture
+est refusée. Or la transaction de réservation LIT la réservation avant de la
+créer — donc toute première réservation était refusée. Le cas « absent » est
+désormais traité à part, et n'est autorisé que sur un identifiant se terminant
+par l'uid de l'appelant, pour qu'on ne puisse pas sonder les réservations
+d'autrui.
+
+**b) Une place pouvait être décomptée plusieurs fois.**
+La règle du trajet exigeait « une réservation confirmée existe après le
+commit » — vrai aussi pour quelqu'un qui en avait déjà une. Un passager ayant
+réservé une fois pouvait donc décrémenter les places autant qu'il voulait.
+La règle exige maintenant une **transition** : pas de réservation avant et
+confirmée après pour décompter, confirmée avant et annulée après pour rendre.
+`exists()` est obligatoire avant `get()`, pour la même raison qu'en (a).
+
+- **Statut** : corrigés et vérifiés le 2026-12-06, 9 cas sur 9.
+
 ---
 
 ## Défauts adoptés sans décision formelle

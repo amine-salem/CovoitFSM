@@ -57,3 +57,11 @@ hs_err_pid*
 .firebase/
 firebase-debug.log
 firestore-debug.log
+
+# Emulateur Firestore
+firestore-debug.log
+ui-debug.log
+
+# Python
+__pycache__/
+*.pyc

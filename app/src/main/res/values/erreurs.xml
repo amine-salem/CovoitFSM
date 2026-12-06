@@ -41,6 +41,7 @@
     <string name="erreur_propre_trajet">Vous ne pouvez pas réserver votre propre trajet</string>
     <string name="erreur_trajet_annule">Ce trajet a été annulé</string>
     <string name="erreur_trajet_introuvable">Ce trajet n\'existe plus</string>
+    <string name="erreur_reservation_introuvable">Aucune réservation confirmée à annuler</string>
     <string name="erreur_trajet_termine">Ce trajet est déjà parti</string>
 
     <!-- Réseau -->
