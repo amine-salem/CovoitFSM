@@ -19,6 +19,7 @@ import java.util.Set;
 
 import tn.fsm.covoitfsm.R;
 import tn.fsm.covoitfsm.data.firestore.Reponse;
+import tn.fsm.covoitfsm.data.model.ContactTrajet;
 import tn.fsm.covoitfsm.data.model.Reservation;
 import tn.fsm.covoitfsm.data.model.Trajet;
 import tn.fsm.covoitfsm.data.model.Utilisateur;
@@ -26,7 +27,6 @@ import tn.fsm.covoitfsm.data.repository.AuthRepository;
 import tn.fsm.covoitfsm.data.repository.ReservationRepository;
 import tn.fsm.covoitfsm.data.repository.TrajetRepository;
 import tn.fsm.covoitfsm.data.repository.UtilisateurRepository;
-import tn.fsm.covoitfsm.data.model.Utilisateur;
 import tn.fsm.covoitfsm.ui.common.Resource;
 import tn.fsm.covoitfsm.ui.common.TraducteurErreur;
 
@@ -71,6 +71,9 @@ public class TrajetDetailViewModel extends ViewModel {
     private final LiveData<Resource<Trajet>> trajet;
     private final LiveData<Resource<Utilisateur>> conducteur;
     private final LiveData<Reponse<Reservation>> maReservation;
+
+    /** Le téléphone du conducteur, seulement si j'ai le droit de le lire (F10). */
+    private final LiveData<Reponse<ContactTrajet>> contactConducteur;
 
     /** Résultat de la dernière action (réserver / annuler). */
     private final MutableLiveData<Resource<Boolean>> etatAction = new MutableLiveData<>();
@@ -131,6 +134,28 @@ public class TrajetDetailViewModel extends ViewModel {
             return reservationRepository.observerMaReservation(id, uid);
         });
 
+        // L'identifiant du trajet SI j'y ai une réservation CONFIRMÉE, sinon
+        // null — et donc aucune écoute du document de contact.
+        //
+        // Ce n'est pas une précaution cosmétique. Les règles refusent la
+        // lecture à qui n'a pas réservé (D7, D21) : écouter « au cas où »
+        // ferait apparaître une erreur de permission à l'écran pour le cas le
+        // plus courant — un étudiant qui regarde un trajet avant de réserver.
+        //
+        // distinctUntilChanged, pour la même raison qu'ailleurs : maReservation
+        // réémet à chaque écriture sur la réservation, et sans lui le switchMap
+        // relancerait un listener Firestore à chaque fois.
+        LiveData<String> trajetOuJaiReserve = Transformations.distinctUntilChanged(
+                Transformations.map(maReservation, reponse -> {
+                    Reservation r = reponse.getDonnees();
+                    return reponse.estPresent() && r != null && r.estConfirmee()
+                            ? trajetId.getValue() : null;
+                }));
+
+        contactConducteur = Transformations.switchMap(trajetOuJaiReserve, id -> id == null
+                ? new MutableLiveData<>(Reponse.absent())
+                : trajetRepository.observerContactTrajet(id));
+
         // L'identifiant du trajet SI j'en suis le conducteur, sinon null.
         //
         // distinctUntilChanged est indispensable : `trajet` émet à chaque
@@ -173,6 +198,10 @@ public class TrajetDetailViewModel extends ViewModel {
 
     public LiveData<Reponse<Reservation>> getMaReservation() {
         return maReservation;
+    }
+
+    public LiveData<Reponse<ContactTrajet>> getContactConducteur() {
+        return contactConducteur;
     }
 
     public LiveData<Resource<Boolean>> getEtatAction() {

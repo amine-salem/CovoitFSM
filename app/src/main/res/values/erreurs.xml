@@ -34,6 +34,7 @@
     <string name="erreur_villes_identiques">Les villes de départ et d\'arrivée doivent être différentes</string>
     <string name="erreur_point_rencontre">Veuillez indiquer un point de rencontre</string>
     <string name="erreur_telephone_profil">Ajoutez votre numéro de téléphone dans votre profil avant de publier un trajet</string>
+    <string name="erreur_pas_de_composeur">Aucune application téléphone sur cet appareil</string>
 
     <!-- Réservation -->
     <string name="erreur_plus_de_places">Plus de places disponibles sur ce trajet</string>

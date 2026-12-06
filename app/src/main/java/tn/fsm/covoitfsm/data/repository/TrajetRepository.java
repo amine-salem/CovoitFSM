@@ -191,6 +191,25 @@ public class TrajetRepository {
                 Trajet.class);
     }
 
+    /**
+     * Le téléphone du conducteur attaché au trajet (F10) —
+     * {@code trajets/{trajetId}/prive/contact}.
+     *
+     * <p>Ce document n'est lisible que par le conducteur et par un passager
+     * ayant une réservation <b>confirmée</b> (décisions D7 et D21). Le
+     * dépôt ne vérifie rien de tout cela : ce sont les règles qui décident, et
+     * l'appelant reçoit un {@link Reponse#estErreur()} s'il n'y a pas droit.
+     * C'est pourquoi l'appelant ne doit <b>pas</b> l'écouter « au cas où » :
+     * voir {@code TrajetDetailViewModel}.
+     */
+    public LiveData<Reponse<ContactTrajet>> observerContactTrajet(@NonNull String trajetId) {
+        return new DocumentLiveData<>(
+                db.collection(CheminsFirestore.TRAJETS).document(trajetId)
+                        .collection(CheminsFirestore.PRIVE)
+                        .document(CheminsFirestore.DOC_CONTACT),
+                ContactTrajet.class);
+    }
+
     private static Calendar debutDeJournee(Date jour) {
         Calendar c = Calendar.getInstance();
         c.setTime(jour);

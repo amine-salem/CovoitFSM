@@ -229,7 +229,8 @@ service cloud.firestore {
       // Téléphone du conducteur : trajets/{trajetId}/prive/contact
       //
       // Écrit par le conducteur à la publication, lisible par lui et par tout
-      // passager ayant une réservation sur ce trajet (F10, décision D7).
+      // passager ayant une réservation CONFIRMÉE sur ce trajet
+      // (F10, décisions D7 et D21).
       //
       // Le document porte lui-même conducteurId, ce qui peut sembler redondant
       // avec le trajet. C'est nécessaire : dans un WriteBatch, chaque écriture
@@ -237,18 +238,29 @@ service cloud.firestore {
       // échouerait — il n'existe pas encore au moment où cette règle s'exécute.
       // Valider la donnée entrante évite cette dépendance.
       //
-      // La lecture par un passager repose sur exists() et un chemin EXACT :
-      // c'est précisément pour cela que les réservations ont un identifiant
-      // déterministe (décision D8). Les règles ne savent pas faire de requête.
+      // La lecture par un passager repose sur exists() PUIS get(), sur un
+      // chemin EXACT : c'est précisément pour cela que les réservations ont un
+      // identifiant déterministe (décision D8). Les règles ne savent pas faire
+      // de requête.
       // -----------------------------------------------------------------------
       match /prive/contact {
 
-        function aUneReservation() {
-          return estConnecte()
-                 && exists(/databases/$(database)/documents/reservations/$(trajetId + '_' + request.auth.uid));
-        }
-
-        allow read: if estProprietaire(resource.data.conducteurId) || aUneReservation();
+        // jeReservaisDeja() vient du match parent : exists() PUIS
+        // get(...).data.statut == 'confirmée'. Les deux sont nécessaires, et
+        // c'est tout l'objet de la décision D21.
+        //
+        // Une annulation ne SUPPRIME pas la réservation : la suppression est
+        // interdite et l'identifiant est déterministe (D8), donc le document
+        // reste, avec le statut « annulée ». Un exists() seul laissait ainsi un
+        // passager qui avait annulé lire encore le numéro du conducteur.
+        // L'écran le cachait déjà — mais un écran ne protège rien.
+        //
+        // L'ordre compte : un get() sur un document absent lève une erreur au
+        // lieu de renvoyer false, d'où l'exists() d'abord.
+        //
+        // Coût assumé : un get() facturé à chaque évaluation de cette règle.
+        allow read: if estProprietaire(resource.data.conducteurId)
+                    || (estConnecte() && jeReservaisDeja());
 
         allow create, update: if estProprietaire(request.resource.data.conducteurId)
                               && request.resource.data.keys()

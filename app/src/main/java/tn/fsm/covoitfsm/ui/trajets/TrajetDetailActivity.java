@@ -1,6 +1,10 @@
 package tn.fsm.covoitfsm.ui.trajets;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -21,17 +25,22 @@ import java.util.Locale;
 
 import tn.fsm.covoitfsm.R;
 import tn.fsm.covoitfsm.data.firestore.Reponse;
+import tn.fsm.covoitfsm.data.model.ContactTrajet;
 import tn.fsm.covoitfsm.data.model.Reservation;
 import tn.fsm.covoitfsm.data.model.Trajet;
 import tn.fsm.covoitfsm.data.model.Utilisateur;
 import tn.fsm.covoitfsm.ui.common.Resource;
+import tn.fsm.covoitfsm.util.Telephone;
 
 /**
- * Détail d'un trajet (F5), réservation (F6) et annulation (F7).
+ * Détail d'un trajet (F5), réservation (F6), annulation (F7) et contact du
+ * conducteur (F10).
  */
 public class TrajetDetailActivity extends AppCompatActivity {
 
     public static final String EXTRA_TRAJET_ID = "trajetId";
+
+    private static final String TAG = "CovoitFSM";
 
     private static final Locale FR = Locale.FRENCH;
 
@@ -56,6 +65,9 @@ public class TrajetDetailActivity extends AppCompatActivity {
 
     @Nullable private Trajet trajetCourant;
     private boolean jaiReserve;
+
+    /** Le numéro du conducteur, prêt pour le composeur, ou null (F10). */
+    @Nullable private String telephoneConducteur;
 
     private final SimpleDateFormat formatDate =
             new SimpleDateFormat("EEEE d MMMM yyyy 'à' HH:mm", FR);
@@ -108,6 +120,7 @@ public class TrajetDetailActivity extends AppCompatActivity {
         viewModel.getEtatAnnulationTrajet().observe(this, this::afficherAnnulationTrajet);
         viewModel.getConducteur().observe(this, this::afficherConducteur);
         viewModel.getMaReservation().observe(this, this::afficherMaReservation);
+        viewModel.getContactConducteur().observe(this, this::surContactConducteur);
         viewModel.getEtatAction().observe(this, this::afficherAction);
     }
 
@@ -157,6 +170,22 @@ public class TrajetDetailActivity extends AppCompatActivity {
     }
 
     /**
+     * Le téléphone du conducteur (F10), qui n'arrive que si la réservation est
+     * confirmée — le ViewModel n'écoute pas ce document autrement.
+     */
+    private void surContactConducteur(Reponse<ContactTrajet> reponse) {
+        if (reponse.estErreur()) {
+            // Un refus ici signifie que la règle et l'écran ne sont plus
+            // d'accord sur qui a le droit de lire : à tracer, pas à ignorer.
+            Log.w(TAG, "Lecture du contact du conducteur refusee", reponse.getErreur());
+        }
+        ContactTrajet contact = reponse.getDonnees();
+        telephoneConducteur = contact == null
+                ? null : Telephone.numeroAppelable(contact.getTelephoneConducteur());
+        majAction();
+    }
+
+    /**
      * Décide ce que le bouton propose, à partir de l'état réel.
      *
      * <p>Un seul endroit décide, à partir du trajet ET de la réservation. Les
@@ -173,6 +202,9 @@ public class TrajetDetailActivity extends AppCompatActivity {
                     ? R.string.trajet_statut_annule : R.string.detail_votre_trajet);
             texteStatutReservation.setVisibility(View.VISIBLE);
             boutonAction.setVisibility(View.GONE);
+            // Le conducteur n'a pas besoin de son propre numéro : il voit celui
+            // de chacun de ses passagers, plus bas.
+            masquerTelephone();
             texteTelephone.setVisibility(View.GONE);
 
             // Les passagers et l'annulation n'existent que pour le conducteur.
@@ -195,11 +227,12 @@ public class TrajetDetailActivity extends AppCompatActivity {
             boutonAction.setVisibility(View.VISIBLE);
             boutonAction.setEnabled(true);
             // Le numéro devient lisible : la règle de sécurité l'autorise dès
-            // qu'une réservation existe. L'affichage arrive au Milestone 9.
-            texteTelephone.setVisibility(View.GONE);
+            // que la réservation est confirmée (D7, D21).
+            afficherTelephoneConducteur();
             return;
         }
 
+        masquerTelephone();
         texteTelephone.setVisibility(View.VISIBLE);
         boolean reservable = trajetCourant.estReservable(new Date());
         boutonAction.setText(R.string.action_reserver);
@@ -336,8 +369,76 @@ public class TrajetDetailActivity extends AppCompatActivity {
         }
     }
 
+    // ------------------------------------------------------- téléphone (F10)
+
+    /**
+     * Affiche le numéro du conducteur et rend la ligne cliquable.
+     *
+     * <p>Tant que le document de contact n'est pas arrivé, on affiche
+     * « Chargement… » et <b>rien n'est cliquable</b> : un tap qui ne fait rien
+     * se lit comme une panne.
+     */
+    private void afficherTelephoneConducteur() {
+        texteTelephone.setVisibility(View.VISIBLE);
+
+        final String numero = telephoneConducteur;
+        if (numero == null) {
+            texteTelephone.setText(R.string.chargement);
+            rendreTelephoneInerte();
+            return;
+        }
+
+        texteTelephone.setText(getString(R.string.detail_telephone_conducteur, numero));
+        texteTelephone.setOnClickListener(v -> ouvrirComposeur(numero));
+        texteTelephone.setClickable(true);
+    }
+
+    /** La phrase d'attente : le numéro ne sera visible qu'après réservation. */
+    private void masquerTelephone() {
+        texteTelephone.setText(R.string.detail_telephone_masque);
+        rendreTelephoneInerte();
+    }
+
+    /**
+     * Reposer le texte ne suffit pas : un {@code OnClickListener} laissé en
+     * place reste collé à la vue. Comme {@code majAction()} est rappelée à
+     * chaque changement d'état, un listener oublié composerait un numéro
+     * auquel l'utilisateur n'a plus droit. Toutes les branches passent donc
+     * ici.
+     */
+    private void rendreTelephoneInerte() {
+        texteTelephone.setOnClickListener(null);
+        texteTelephone.setClickable(false);
+    }
+
+    /**
+     * Ouvre le composeur téléphonique, numéro prérempli (F10).
+     *
+     * <p>{@code ACTION_DIAL} et non {@code ACTION_CALL} : DIAL ouvre le
+     * composeur et laisse l'utilisateur décider, sans aucune permission.
+     * {@code ACTION_CALL} appellerait directement et exigerait la permission
+     * {@code CALL_PHONE} — que le cahier des charges ne demande pas, et qu'il
+     * faudrait alors justifier à l'installation.
+     */
+    private void ouvrirComposeur(String numero) {
+        // Uri.fromParts et non Uri.parse("tel:" + numero) : fromParts encode
+        // la partie opaque de l'URI, donc un indicatif « + » y survit.
+        Intent intention = new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null));
+        try {
+            startActivity(intention);
+        } catch (ActivityNotFoundException e) {
+            // On ne demande PAS resolveActivity() d'abord : depuis Android 11,
+            // la visibilité des paquets le fait renvoyer null sans déclaration
+            // <queries> dans le manifeste, et on conclurait à tort qu'aucun
+            // composeur n'existe. Tenter puis rattraper dit la vérité.
+            Log.w(TAG, "Aucune activite pour ACTION_DIAL", e);
+            Toast.makeText(this, R.string.erreur_pas_de_composeur, Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void afficherErreur(int message) {
         progression.setVisibility(View.GONE);
+        rendreTelephoneInerte();
         texteTelephone.setVisibility(View.GONE);
         boutonAction.setVisibility(View.GONE);
         // Le bloc du conducteur aussi : proposer d'annuler un trajet qu'on

@@ -373,6 +373,37 @@ confirmée après pour décompter, confirmée avant et annulée après pour rend
 
 ---
 
+## D21 — Le numéro du conducteur : réservation **confirmée**, pas « réservation »
+
+- **Problème** : la règle de lecture de `trajets/{id}/prive/contact` demandait
+  seulement `exists(reservations/{trajetId}_{uid})`. Or annuler **ne supprime
+  pas** la réservation : la suppression est interdite et l'identifiant est
+  déterministe (D8), donc le document reste, avec le statut `annulée`. Un
+  passager ayant annulé gardait ainsi le droit de lire le numéro du conducteur.
+  L'écran, lui, le cachait déjà.
+- **Options** : (a) garder `exists()` et documenter la limite, l'interface
+  filtrant seule sur `confirmée` ; (b) exiger le statut dans la règle, ce qui
+  impose un `get()` en plus de l'`exists()`.
+- **Choix** : **(b)**, en réutilisant `jeReservaisDeja()` — déjà écrite et
+  éprouvée pour le décrément des places.
+- **Raisonnement** : « le numéro n'est visible qu'après réservation » est l'un
+  des deux points techniques non négociables du module. Un filtre d'interface
+  n'est pas une protection : le SDK Firebase est une bibliothèque publique, et
+  une vingtaine de lignes suffisent pour lire le document sans passer par
+  l'application. Si la règle autorise, le numéro est accessible — que l'écran
+  l'affiche ou non. La même logique que pour `Validation` : l'écran est un
+  confort, la règle est la sécurité.
+- **Compromis** : un accès documentaire de plus dans la règle (`get` après
+  `exists`). Le plafond est de 10 accès pour une lecture de document : on en
+  utilise 2. Et l'ordre compte — `exists()` d'abord, car un `get()` sur un
+  document absent **lève une erreur** au lieu de renvoyer `false`.
+- **Statut** : appliquée le 2026-12-06, vérifiée sur l'émulateur par
+  `tests/regles/contact_telephone.py` (7 cas sur 7). Le cas « passager après
+  annulation » renvoyait 200 avant ce changement, 403 après : c'est lui qui
+  prouve que la règle déployée est bien la nouvelle.
+
+---
+
 ## Défauts adoptés sans décision formelle
 
 Points mineurs, tranchés par défaut raisonnable et documentés ici.

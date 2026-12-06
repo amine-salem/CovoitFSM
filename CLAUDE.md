@@ -6,7 +6,7 @@ Il **indexe** : le détail vit dans les documents cités, pas ici.
 | Document | Contenu |
 |---|---|
 | `ARCHITECTURE.md` | couches, modèle de données, transaction de réservation, temps réel, sécurité, versions |
-| `DECISIONS.md` | **D1 à D17**, chacune avec options, raisonnement et compromis |
+| `DECISIONS.md` | **D1 à D21**, chacune avec options, raisonnement et compromis |
 | `PROGRESS.md` | tableau des milestones + journal daté, pannes comprises |
 | `GIT_WORKFLOW.md` | branches, conventions de commit, commandes |
 | `tests/regles/README.md` | lancer la suite de tests des règles sur l'émulateur |
@@ -57,10 +57,10 @@ servir, et viser qu'il comprenne, pas seulement que le code tourne.
 ## 3. Où on en est
 
 - `main` propre et poussée sur `github.com/amine-salem/CovoitFSM` (privé).
-- **Milestones 0 à 8 terminés**, 9 à 11 restants.
+- **Milestones 0 à 9 terminés**, 10 et 11 restants.
 - Les **8 Activities** du cahier des charges existent.
 - Compilation et tests : `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`
-  → **28 tests unitaires**.
+  → **32 tests unitaires**.
 - Projet Firebase `covoitfsm`, Firestore en **europe-west8 (Milan)**, règles en
   mode production.
 - Règles et index se déploient **depuis le dépôt** :
@@ -118,6 +118,9 @@ Toutes dans `DECISIONS.md`. Celles qui portent le reste :
   Une transaction serait impossible : elle ne lit que des références.
 - **D20 — le trajet d'une réservation est écouté, pas recopié**, à l'inverse de
   `conducteurId` : ce qui change ne se duplique pas.
+- **D21 — le numéro du conducteur exige une réservation `confirmée`**, pas un
+  simple `exists()` : annuler ne supprime pas la réservation (D8), donc
+  l'ancienne règle laissait lire le numéro après annulation.
 
 ## 6. Pièges de l'environnement (ceux qui ont coûté cher)
 
@@ -182,10 +185,17 @@ choses a échoué.
   `annulé`** — publié puis annulé pour vérifier F9. Il est invisible dans la
   recherche et sert d'exemple d'état « Annulé » dans « Mes trajets ». Les règles
   interdisent la suppression, donc il reste.
-- Aucune réservation **`confirmée`** en production : les deux trajets actifs
-  affichent toutes leurs places. La seule réservation existante est celle de M7,
-  `annulée`, et elle n'a pas de `conducteurId` — sans conséquence, puisque la
-  liste des passagers filtre sur `statut == confirmée`.
+- **Une réservation `confirmée` existe** sur `test-resa-1` (compte étudiant de
+  test), d'où « 1 place restante sur 2 ». **Ne pas l'annuler** : les règles
+  refusent le retour de `annulée` à `confirmée` et l'identifiant est
+  déterministe (D8), donc le même compte ne pourrait plus jamais réserver ce
+  trajet. C'est elle qui permet de montrer F10, et elle sert à M10.
+- Un trajet **Monastir → Béja du 7 décembre 2026 est actif** (conduit par le
+  profil « Mohamed Amine Salem », 4 places) : c'est lui qui sert d'exemple de
+  trajet non réservé. L'ancien Béja annulé reste en base, invisible à la
+  recherche.
+- L'autre réservation, celle de M7, est `annulée` et n'a pas de `conducteurId`
+  — sans conséquence : la liste des passagers filtre sur `statut == confirmée`.
 
 ## 9. Reste ouvert
 
@@ -204,32 +214,22 @@ choses a échoué.
 
 ## 10. Prochaine étape
 
-**Milestone 9** — contact et composeur téléphonique (**F10**). Désormais
-débloqué : une réservation confirmée peut exister, donc le `exists()` des
-règles a quelque chose à trouver.
+**Milestone 10** — relecture des règles, tests multi-utilisateurs, et le
+**test sur appareil réel** que le cahier des charges exige et qui a déjà été
+reporté deux fois. Les deux demandent de toute façon deux appareils ou deux
+comptes connectés, donc ils se font ensemble.
 
-Ce qui est déjà en place et ne doit pas être refait :
+À reprendre là :
 
-- La règle de lecture de `trajets/{id}/prive/contact` autorise déjà le
-  conducteur **et** tout passager ayant une réservation sur ce trajet (D7, D8).
-  Elle est écrite et déployée depuis le Milestone 5.
-- Le numéro du **passager** est déjà affiché au conducteur, dans la liste des
-  passagers de l'écran de détail — il vient du document de réservation.
-- Il reste donc le sens inverse : afficher au **passager** le numéro du
-  conducteur une fois sa réservation confirmée, et ouvrir le composeur avec
-  `Intent.ACTION_DIAL`.
+- **La cascade d'annulation avec au moins un passager** n'a jamais été exercée
+  dans l'application (seulement à zéro passager, et dans les règles). Il faut
+  deux comptes connectés, et les mots de passe des comptes de test ne sont pas
+  notés : les réinitialiser depuis la console.
+- **Le cas « contact après annulation »** n'a pas été rejoué en production
+  exprès : annuler la seule réservation confirmée serait irréversible (§8).
+  Avec un deuxième compte, il devient rejouable sans rien détruire.
+- Relire les règles en entier d'un œil neuf : D17 et D21 ont toutes deux été
+  trouvées à la relecture, pas par un test qui échouait.
 
-Points d'attention pour M9 :
-
-- `ACTION_DIAL` **ouvre** le composeur sans appeler, et ne demande aucune
-  permission. `ACTION_CALL` appelle directement et exige `CALL_PHONE` : ne pas
-  le prendre, le cahier des charges ne le demande pas.
-- `TrajetDetailActivity` masque `texteTelephone` dès qu'une réservation existe
-  (`majAction()`), avec un commentaire disant que l'affichage arrive à M9.
-  C'est là qu'il faut brancher la lecture du contact.
-- Un émulateur Android n'a pas d'application téléphone complète : vérifier que
-  l'intent part (`adb logcat` ou le composeur système), pas qu'un appel aboutit.
-
-Ensuite : **M10** relecture des règles, tests multi-utilisateurs et test sur
-appareil réel ; **M11** finalisation du MVP, icône de lancement, documentation,
+Ensuite : **M11** finalisation du MVP, icône de lancement, documentation,
 soutenance.
