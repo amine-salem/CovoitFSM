@@ -262,10 +262,30 @@ service cloud.firestore {
         allow read: if estProprietaire(resource.data.conducteurId)
                     || (estConnecte() && jeReservaisDeja());
 
+        // D22 : le document doit appartenir AU TRAJET QUI LE PORTE.
+        //
+        // Sans la derniere ligne, la regle demandait seulement que l'auteur se
+        // declare lui-meme conducteurId -- jamais qu'il soit le conducteur de
+        // CE trajet. N'importe quel etudiant connecte pouvait donc ecraser le
+        // telephone de n'importe quel trajet par le sien, et un passager
+        // l'aurait appele. L'ecran n'y voyait rien : il affiche ce document.
+        //
+        // getAfter() et non get() : a la publication, le trajet et son contact
+        // s'ecrivent dans le MEME lot, et chaque ecriture d'un lot est evaluee
+        // contre l'etat d'AVANT -- un get() ne verrait pas encore le trajet et
+        // refuserait toute publication. getAfter() lit l'etat d'apres le
+        // commit, donc les deux ecritures se valident ensemble. C'est le meme
+        // outil que pour lier une reservation au decrement des places.
+        //
+        // Effet de bord voulu : sur un trajet inexistant, getAfter() ne rend
+        // rien et la regle echoue, donc on ne peut plus deposer un contact
+        // orphelin en embuscade.
         allow create, update: if estProprietaire(request.resource.data.conducteurId)
                               && request.resource.data.keys()
                                    .hasOnly(['conducteurId', 'telephoneConducteur'])
-                              && request.resource.data.telephoneConducteur is string;
+                              && request.resource.data.telephoneConducteur is string
+                              && getAfter(/databases/$(database)/documents/trajets/$(trajetId))
+                                   .data.conducteurId == request.resource.data.conducteurId;
 
         allow delete: if false;
       }

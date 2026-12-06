@@ -65,3 +65,7 @@ ui-debug.log
 # Python
 __pycache__/
 *.pyc
+
+# Identifiants des comptes de test : machine-specific, NEVER commit these.
+# Meme principe que local.properties ci-dessus.
+*.local.md

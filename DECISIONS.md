@@ -404,6 +404,38 @@ confirmée après pour décompter, confirmée avant et annulée après pour rend
 
 ---
 
+## D22 — Le contact d'un trajet doit appartenir à ce trajet
+
+- **Problème** : trouvé à la relecture du Milestone 10. La règle
+  `create, update` de `trajets/{id}/prive/contact` demandait seulement que
+  l'auteur se déclare **lui-même** `conducteurId`. Elle ne demandait jamais
+  qu'il soit le conducteur de **CE** trajet. N'importe quel étudiant connecté
+  pouvait donc écraser le téléphone de n'importe quel trajet par le sien — et
+  un passager l'aurait appelé. L'écran n'y voyait rien : il affiche ce
+  document.
+- **Options** : (a) un `get()` sur le trajet parent ; (b) un `getAfter()` sur le
+  trajet parent ; (c) ne rien faire, en comptant sur le fait qu'un identifiant
+  de trajet est difficile à deviner.
+- **Choix** : **(b)**.
+- **Raisonnement** : (a) est **impossible**, et c'est tout l'intérêt du cas. À
+  la publication, le trajet et son contact s'écrivent dans le **même lot**, et
+  chaque écriture d'un lot est évaluée contre l'état d'**avant** : un `get()`
+  ne verrait pas encore le trajet et refuserait toute publication. `getAfter()`
+  lit l'état d'après le commit, donc les deux écritures se valident ensemble —
+  le même outil que pour lier une réservation au décrément des places (D9).
+  (c) n'est pas une protection : la recherche renvoie les trajets à tout
+  étudiant connecté, identifiants compris.
+- **Compromis** : un accès documentaire de plus (plafond de 10 pour l'écriture
+  d'un document : on en utilise 1). Effet de bord **voulu** : on ne peut plus
+  déposer un contact orphelin en embuscade sur un identifiant de trajet
+  inexistant, puisque `getAfter()` ne rend rien et que la règle échoue.
+- **Statut** : appliquée le 2026-12-06, prouvée par
+  `tests/regles/contact_ecriture.py` — 5 cas, dont le trou lui-même, qui
+  renvoyait **200** avant et **403** après, et la publication en un lot, qui
+  devait continuer à passer. **Pas encore déployée** : voir `PROGRESS.md`.
+
+---
+
 ## Défauts adoptés sans décision formelle
 
 Points mineurs, tranchés par défaut raisonnable et documentés ici.
