@@ -174,6 +174,27 @@ confirmées à `annulée`, dans un seul `WriteBatch`. L'index
 `conducteurId + dateHeure DESC` est déjà déclaré dans
 `firestore.indexes.json`.
 
+Conception déjà arrêtée pour ce milestone, à reprendre telle quelle :
+
+- **Ajouter `conducteurId` au document de réservation**, recopié depuis le
+  trajet à la création et validé par la règle
+  (`request.resource.data.conducteurId == trajetAvant().conducteurId`).
+  Raison : le conducteur liste ses passagers avec `where trajetId == X`, et
+  sans ce champ la règle de lecture devrait faire un `get()` sur le trajet
+  pour **chaque** document renvoyé — coûteux, et limité par le quota d'accès
+  documentaire des règles. Même motif que `ContactTrajet.conducteurId` (M5).
+  Les documents existants n'ont pas ce champ : lire avec
+  `resource.data.get('conducteurId', '')` pour ne pas les casser.
+- **Règles à étendre** : `trajets` update autorise aussi le conducteur à
+  passer `statut` de `actif` à `annulé` (et rien d'autre) ; `reservations`
+  update autorise le conducteur à passer une réservation à `annulée`
+  **uniquement si** le trajet devient `annulé` dans le même commit
+  (`getAfter`), pour qu'il ne puisse pas éjecter un passager isolément.
+- **Index à déclarer** : `reservations` sur `passagerId + dateReservation DESC`
+  (« Mes réservations ») et sur `trajetId + statut` (liste des passagers).
+- Écrire et vérifier les règles sur l'émulateur **avant** le code d'écran,
+  comme aux Milestones 5 et 7 : la boucle de retour est en secondes.
+
 Ensuite : **M9** contact et composeur téléphonique — désormais débloqué,
 puisqu'une réservation confirmée existe pour que le `exists()` des règles ait
 quelque chose à trouver ; **M10** relecture des règles et tests
