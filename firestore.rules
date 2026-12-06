@@ -150,8 +150,25 @@ service cloud.firestore {
       // baissé de un ET une réservation confirmée à mon nom existe ensuite »,
       // ce qui lie indissociablement les deux écritures.
       // -----------------------------------------------------------------------
+      function cheminMaReservation() {
+        return /databases/$(database)/documents/reservations/$(trajetId + '_' + request.auth.uid);
+      }
+
       function maReservationApres() {
-        return getAfter(/databases/$(database)/documents/reservations/$(trajetId + '_' + request.auth.uid)).data;
+        return getAfter(cheminMaReservation()).data;
+      }
+
+      // Avais-je DÉJÀ une réservation confirmée avant ce commit ?
+      //
+      // Sans cette question, la règle se contentait de « une réservation
+      // confirmée existe après le commit » — vrai aussi pour quelqu'un qui en
+      // avait déjà une. Un passager ayant réservé une fois pouvait alors
+      // décrémenter les places autant qu'il voulait et vider le trajet.
+      // L'exists() est indispensable : un get() sur un document absent lève
+      // une erreur au lieu de renvoyer false.
+      function jeReservaisDeja() {
+        return exists(cheminMaReservation())
+               && get(cheminMaReservation()).data.statut == 'confirmée';
       }
 
       function seulesPlacesRestantesChangent() {
@@ -163,12 +180,16 @@ service cloud.firestore {
                     && request.resource.data.placesRestantes >= 0
                     && request.resource.data.placesRestantes <= resource.data.placesTotal
                     && (
-                         // Réservation : une place en moins, réservation confirmée.
+                         // Réservation : une place en moins, et je passe de
+                         // « pas de réservation » à « réservation confirmée ».
                          (request.resource.data.placesRestantes == resource.data.placesRestantes - 1
+                          && !jeReservaisDeja()
                           && maReservationApres().statut == 'confirmée')
                          ||
-                         // Annulation : une place en plus, réservation annulée.
+                         // Annulation : une place en plus, et je passe de
+                         // « confirmée » à « annulée ».
                          (request.resource.data.placesRestantes == resource.data.placesRestantes + 1
+                          && jeReservaisDeja()
                           && maReservationApres().statut == 'annulée')
                        );
 
@@ -237,8 +258,27 @@ service cloud.firestore {
 
       // Le passager concerné, ou le conducteur du trajet. Personne d'autre :
       // une réservation porte le téléphone du passager.
-      allow read: if estProprietaire(resource.data.passagerId)
-                  || estProprietaire(trajetDe(resource.data.trajetId).conducteurId);
+      //
+      // Le cas « document absent » doit être traité À PART. Lire un document
+      // inexistant laisse `resource` à null, et `resource.data.passagerId`
+      // lève alors une « Null value error » : la règle ne renvoie pas false,
+      // elle ÉCHOUE, et la lecture est refusée. Or la transaction de
+      // réservation lit justement la réservation avant de la créer — donc
+      // toute première réservation était refusée, avec en production un
+      // simple « Missing or insufficient permissions » sans autre indice.
+      //
+      // On autorise donc la lecture d'un document absent (il n'y a rien à
+      // divulguer), mais seulement sur un identifiant se terminant par l'uid
+      // de l'appelant, pour qu'on ne puisse pas sonder les réservations
+      // d'autrui.
+      allow read: if estConnecte()
+                  && (
+                       (resource == null
+                        && reservationId.matches('.*_' + request.auth.uid))
+                       || (resource != null
+                           && (estProprietaire(resource.data.passagerId)
+                               || estProprietaire(trajetDe(resource.data.trajetId).conducteurId)))
+                     );
 
       allow create: if estProprietaire(request.resource.data.passagerId)
                     && reservationId == request.resource.data.trajetId + '_' + request.resource.data.passagerId
