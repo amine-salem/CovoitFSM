@@ -6,6 +6,23 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 9 — terminé le 2026-12-06.**
+
+Le passager voit le numéro du conducteur une fois sa réservation confirmée, et
+un appui ouvre le composeur, numéro prérempli. La règle de lecture du contact
+a été **resserrée** : elle exige désormais une réservation **confirmée**, pas
+seulement l'existence d'une réservation (**D21**) — un passager qui avait
+annulé pouvait encore lire le numéro.
+
+Vérifié : 32 tests unitaires, 7 cas de règles sur l'émulateur, règles
+déployées en production, et le parcours fait dans l'application sur
+l'émulateur Android.
+
+**Prochain : Milestone 10 — relecture des règles, tests multi-utilisateurs,
+test sur appareil réel.**
+
+---
+
 **Milestone 8 — terminé le 2026-12-06.**
 
 « Mes trajets » et « Mes réservations » fonctionnent, le conducteur voit ses
@@ -126,7 +143,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 6 | Recherche de trajets : filtres, RecyclerView, détail | **terminé** |
 | 7 | Réservations : transaction, temps réel, annulation | **terminé** |
 | 8 | Mes trajets / mes réservations, passagers, annulation conducteur | **terminé** |
-| 9 | Contact : récupération autorisée du numéro, composeur | à faire |
+| 9 | Contact : récupération autorisée du numéro, composeur | **terminé** |
 | 10 | Security rules et tests multi-utilisateurs | à faire |
 | 11 | Finalisation MVP, icône, documentation, soutenance | à faire |
 
@@ -135,6 +152,104 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 9 — 2026-12-06
+
+**Contact du conducteur et composeur téléphonique (F10).**
+
+La moitié du travail était déjà faite sans qu'on l'ait prévu : le numéro du
+**passager** s'affiche au conducteur depuis le Milestone 8, et la règle de
+lecture de `trajets/{id}/prive/contact` existe depuis le Milestone 5. Il
+manquait le sens inverse.
+
+#### Le défaut trouvé en relisant la règle (D21)
+
+La règle autorisait la lecture sur un simple `exists()` de la réservation. Mais
+annuler ne supprime pas la réservation — D8 impose un identifiant déterministe
+et la suppression est interdite — elle passe le statut à `annulée`. **Un
+passager qui avait annulé pouvait donc encore lire le numéro du conducteur**,
+même si l'écran ne le montrait plus.
+
+La correction tient en une ligne, et elle réutilise `jeReservaisDeja()`, écrite
+au Milestone 7 pour le décrément des places : `exists()` **puis**
+`get(...).data.statut == 'confirmée'`.
+
+Leçon : c'est la **deuxième** fois dans ce projet qu'un écran correct cachait
+une règle trop permissive. Un écran n'est jamais une protection.
+
+#### Règles vérifiées — 7 cas sur 7
+
+`tests/regles/contact_telephone.py`
+
+| Cas | Attendu | Obtenu |
+|---|---|---|
+| le conducteur lit son propre contact | 200 | 200 |
+| un étudiant connecté sans réservation | 403 | 403 |
+| le passager, avant de réserver | 403 | 403 |
+| non connecté | 403 | 403 |
+| le passager, réservation **confirmée** | 200 | 200 |
+| un tiers, pendant ce temps | 403 | 403 |
+| le passager **après annulation** | **403** | **403** |
+
+La dernière ligne est la vérification qui compte : avec l'ancienne règle, elle
+renvoyait 200. Les trois suites existantes (`suite_regles`,
+`annulation_conducteur`, `course_derniere_place`) restent vertes — vérifié, pas
+supposé.
+
+#### Deux pièges Android, évités exprès
+
+- `ACTION_DIAL` et non `ACTION_CALL` : DIAL ouvre le composeur, laisse
+  l'utilisateur décider et ne demande **aucune permission**. `ACTION_CALL`
+  appellerait directement et exigerait `CALL_PHONE`, hors cahier des charges.
+- **Pas de `resolveActivity()`** avant le `startActivity()`. Depuis Android 11,
+  la visibilité des paquets le fait renvoyer `null` sans déclaration
+  `<queries>` dans le manifeste : on conclurait à tort qu'aucun composeur
+  n'existe. On tente, et on rattrape `ActivityNotFoundException`.
+
+Et un piège de cet écran-là : `majAction()` est rappelée à chaque changement
+d'état, donc un `OnClickListener` laissé en place composerait un numéro auquel
+l'utilisateur n'a plus droit. Toutes les branches passent par
+`rendreTelephoneInerte()`.
+
+#### Pourquoi le ViewModel n'écoute pas toujours le contact
+
+Le listener n'est attaché que si la réservation est confirmée. L'écouter « au
+cas où » ferait apparaître une erreur de permission pour le cas le plus
+courant — un étudiant qui regarde un trajet avant de réserver. Même schéma
+que `monTrajetId` au Milestone 8, `distinctUntilChanged` compris.
+
+#### Vérifié dans l'application
+
+Règles déployées (`firebase deploy --only firestore:rules`), puis parcours sur
+l'émulateur Android avec le compte étudiant de test, qui a une réservation
+confirmée sur `test-resa-1` :
+
+| Vérification | Résultat |
+|---|---|
+| trajet non réservé : phrase masquée, et `clickable=false` | conforme |
+| réservation confirmée : « Téléphone du conducteur : 20304050 » | conforme |
+| appui → `START act=android.intent.action.DIAL dat=tel:…` | conforme |
+| le composeur s'ouvre, numéro prérempli, **aucun appel passé** | conforme |
+
+La non-cliquabilité vient de `uiautomator`, pas d'une lecture d'écran : c'est
+l'attribut réel de la vue.
+
+#### Ce qui n'a PAS été rejoué en production, et pourquoi
+
+Le cas « après annulation » n'a pas été rejoué dans l'application. Annuler
+cette réservation serait **irréversible** : les règles refusent le retour de
+`annulée` à `confirmée` et l'identifiant est déterministe (D8), donc le même
+compte ne pourrait plus jamais réserver ce trajet — on détruirait la seule
+réservation confirmée de la base, celle dont M10 et la soutenance ont besoin.
+
+Ce cas est couvert ailleurs, par construction :
+
+- côté règles, c'est le septième cas de `contact_telephone.py` (403) ;
+- côté écran, la branche d'affichage est **la même** que celle du visiteur sans
+  réservation, vérifiée ci-dessus — `majAction()` ne distingue pas « jamais
+  réservé » de « plus réservé », les deux passent par `masquerTelephone()`.
+
+---
 
 ### Milestone 8 — 2026-12-06
 
