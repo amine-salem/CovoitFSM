@@ -17,12 +17,23 @@ firebase emulators:start --only firestore --project covoitfsm
 
 ```powershell
 python tests\regles\suite_regles.py
+python tests\regles\annulation_conducteur.py
 python tests\regles\course_derniere_place.py
+python tests\regles\contact_telephone.py
 ```
 
 `suite_regles.py` couvre la lecture, la réservation, l'annulation et les abus.
+`annulation_conducteur.py` couvre l'annulation d'un trajet par son conducteur
+(F9) et l'irréversibilité des statuts.
 `course_derniere_place.py` démontre qu'avec une seule place et deux passagers
 partis de la même lecture, un seul peut valider.
+`contact_telephone.py` couvre **qui peut lire le numéro du conducteur** (F10) :
+son dernier cas, « le passager après annulation », est celui qui renvoyait 200
+avant la décision **D21**. C'est lui qui dit si les règles chargées par
+l'émulateur sont bien les nouvelles.
+
+Les scripts se lancent dans n'importe quel ordre : chacun resème ce dont il a
+besoin.
 
 ## Pourquoi l'émulateur plutôt que la production
 
