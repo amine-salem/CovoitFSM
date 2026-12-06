@@ -43,6 +43,23 @@
         { "fieldPath": "conducteurId", "order": "ASCENDING" },
         { "fieldPath": "dateHeure", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "reservations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "passagerId", "order": "ASCENDING" },
+        { "fieldPath": "dateReservation", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "reservations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conducteurId", "order": "ASCENDING" },
+        { "fieldPath": "trajetId", "order": "ASCENDING" },
+        { "fieldPath": "statut", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

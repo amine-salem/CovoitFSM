@@ -175,23 +175,53 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['placesRestantes']);
       }
 
+      function seulLeStatutChange() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut']);
+      }
+
+      // Un passager réserve ou renonce : seul le compteur de places bouge.
+      //
+      // Le test de forme est DÉLIBÉRÉMENT en premier. Les lignes suivantes
+      // font des get() / getAfter(), et Firestore plafonne les accès
+      // documentaires d'une règle. Comme && court-circuite, une annulation de
+      // trajet (où placesRestantes ne change pas) sort ici sans rien lire.
+      function miseAJourPlaces() {
+        return seulesPlacesRestantesChangent()
+               && request.resource.data.placesRestantes >= 0
+               && request.resource.data.placesRestantes <= resource.data.placesTotal
+               && (
+                    // Réservation : une place en moins, et je passe de
+                    // « pas de réservation » à « réservation confirmée ».
+                    (request.resource.data.placesRestantes == resource.data.placesRestantes - 1
+                     && !jeReservaisDeja()
+                     && maReservationApres().statut == 'confirmée')
+                    ||
+                    // Annulation : une place en plus, et je passe de
+                    // « confirmée » à « annulée ».
+                    (request.resource.data.placesRestantes == resource.data.placesRestantes + 1
+                     && jeReservaisDeja()
+                     && maReservationApres().statut == 'annulée')
+                  );
+      }
+
+      // Le conducteur annule son trajet (F9).
+      //
+      // Un seul sens : « annulé » ne redevient jamais « actif ». Un passager
+      // qui a lu « annulé » et s'est organisé autrement ne doit pas découvrir
+      // plus tard qu'on l'attendait. C'est aussi ce qui rend le bouton
+      // irréversible côté interface, d'où la demande de confirmation.
+      //
+      // placesRestantes est laissé tel quel : le trajet sort des recherches
+      // (filtre statut == 'actif'), donc le compteur n'a plus de lecteur.
+      function annulationParConducteur() {
+        return estProprietaire(resource.data.conducteurId)
+               && seulLeStatutChange()
+               && resource.data.statut == 'actif'
+               && request.resource.data.statut == 'annulé';
+      }
+
       allow update: if estConnecte()
-                    && seulesPlacesRestantesChangent()
-                    && request.resource.data.placesRestantes >= 0
-                    && request.resource.data.placesRestantes <= resource.data.placesTotal
-                    && (
-                         // Réservation : une place en moins, et je passe de
-                         // « pas de réservation » à « réservation confirmée ».
-                         (request.resource.data.placesRestantes == resource.data.placesRestantes - 1
-                          && !jeReservaisDeja()
-                          && maReservationApres().statut == 'confirmée')
-                         ||
-                         // Annulation : une place en plus, et je passe de
-                         // « confirmée » à « annulée ».
-                         (request.resource.data.placesRestantes == resource.data.placesRestantes + 1
-                          && jeReservaisDeja()
-                          && maReservationApres().statut == 'annulée')
-                       );
+                    && (miseAJourPlaces() || annulationParConducteur());
 
       allow delete: if false;
 
@@ -252,10 +282,6 @@ service cloud.firestore {
         return getAfter(/databases/$(database)/documents/trajets/$(request.resource.data.trajetId)).data;
       }
 
-      function trajetDe(id) {
-        return get(/databases/$(database)/documents/trajets/$(id)).data;
-      }
-
       // Le passager concerné, ou le conducteur du trajet. Personne d'autre :
       // une réservation porte le téléphone du passager.
       //
@@ -271,20 +297,58 @@ service cloud.firestore {
       // divulguer), mais seulement sur un identifiant se terminant par l'uid
       // de l'appelant, pour qu'on ne puisse pas sonder les réservations
       // d'autrui.
+      // Le conducteur se reconnait au champ conducteurId PORTÉ PAR LA
+      // RÉSERVATION, et non par un get() sur le trajet. Ce n'était pas le cas
+      // avant le Milestone 8, et c'était une bombe à retardement : la liste
+      // des passagers est une REQUÊTE, et Firestore plafonne les accès
+      // documentaires d'une règle à 20 pour une requête entière. Un trajet à
+      // plus de vingt documents de réservation n'aurait pas été lent, il
+      // aurait été refusé.
+      //
+      // -----------------------------------------------------------------------
+      // « LES RÈGLES NE SONT PAS DES FILTRES » — le piège qui a coûté une
+      // itération ici, et que seul l'émulateur a su nommer.
+      //
+      // Sur une lecture d'un seul document, `resource.data` est le document
+      // réel. Sur une REQUÊTE, non : Firestore ne lit pas les documents pour
+      // décider, il évalue la règle contre les CONTRAINTES DE LA REQUÊTE. Donc
+      // `resource.data` ne contient que les champs sur lesquels la requête
+      // filtre. Tout autre champ y est *undefined*, et le lire ne renvoie pas
+      // false — cela lève une erreur d'évaluation, qui refuse la requête
+      // ENTIÈRE. L'émulateur l'a dit mot pour mot :
+      // « Property passagerId is undefined on object. for 'list' ».
+      //
+      // Deux conséquences, et les deux sont des contraintes de conception :
+      //   1. ici, `.get(champ, '')` partout — jamais `.champ` — pour qu'un
+      //      champ non contraint vaille '' au lieu de faire exploser la règle ;
+      //   2. côté client, une requête doit FILTRER sur le champ qui l'autorise.
+      //      « Mes réservations » filtre sur passagerId, et la liste des
+      //      passagers d'un trajet filtre sur conducteurId — cette condition
+      //      n'est pas décorative, c'est elle qui rend la requête permise.
+      //
+      // '' n'est l'uid de personne, donc la valeur par défaut n'autorise rien.
+      // Elle couvre aussi les réservations créées avant ce milestone, qui n'ont
+      // pas encore le champ conducteurId.
+      // -----------------------------------------------------------------------
       allow read: if estConnecte()
                   && (
                        (resource == null
                         && reservationId.matches('.*_' + request.auth.uid))
                        || (resource != null
-                           && (estProprietaire(resource.data.passagerId)
-                               || estProprietaire(trajetDe(resource.data.trajetId).conducteurId)))
+                           && (estProprietaire(resource.data.get('passagerId', ''))
+                               || estProprietaire(resource.data.get('conducteurId', ''))))
                      );
 
       allow create: if estProprietaire(request.resource.data.passagerId)
                     && reservationId == request.resource.data.trajetId + '_' + request.resource.data.passagerId
                     && request.resource.data.keys().hasOnly([
-                         'trajetId', 'passagerId', 'statut', 'dateReservation', 'telephonePassager'
+                         'trajetId', 'passagerId', 'conducteurId', 'statut',
+                         'dateReservation', 'telephonePassager'
                        ])
+                    // Recopié du trajet, donc non falsifiable. Et de fait
+                    // OBLIGATOIRE : si le champ manque, cette comparaison ne
+                    // renvoie pas false, elle fait échouer la règle.
+                    && request.resource.data.conducteurId == trajetAvant().conducteurId
                     && request.resource.data.statut == 'confirmée'
                     && request.resource.data.telephonePassager is string
                     // Le trajet doit être réservable AU MOMENT du commit.
@@ -298,12 +362,40 @@ service cloud.firestore {
                     // sans toucher au trajet, et le surbooker.
                     && trajetApres().placesRestantes == trajetAvant().placesRestantes - 1;
 
-      // Annulation (F7) : seul le statut change, et seulement dans ce sens.
-      allow update: if estProprietaire(resource.data.passagerId)
-                    && resource.data.statut == 'confirmée'
-                    && request.resource.data.statut == 'annulée'
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut'])
-                    && trajetApres().placesRestantes == trajetAvant().placesRestantes + 1;
+      // Une réservation ne change que d'une façon : « confirmée » vers
+      // « annulée ». Jamais l'inverse, jamais un autre champ.
+      function passeAAnnulee() {
+        return resource.data.statut == 'confirmée'
+               && request.resource.data.statut == 'annulée'
+               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut']);
+      }
+
+      // Le passager renonce (F7) : la place doit revenir au trajet dans le
+      // même commit, sinon elle serait perdue pour tout le monde.
+      function annulationParPassager() {
+        return estProprietaire(resource.data.passagerId)
+               && trajetApres().placesRestantes == trajetAvant().placesRestantes + 1;
+      }
+
+      // Le conducteur annule son trajet (F9) et la cascade emporte les
+      // réservations.
+      //
+      // getAfter() est toute la sécurité de ce cas : la réservation ne peut
+      // passer à « annulée » que si le trajet devient « annulé » DANS LE MÊME
+      // COMMIT. Sans cette ligne, le conducteur pourrait éjecter un passager
+      // d'un trajet qui reste actif, et lui revendre la place.
+      //
+      // Ce que cette règle ne peut PAS faire : exiger la cascade complète. Une
+      // règle ne sait pas énumérer une collection, donc rien n'empêche
+      // d'annuler le trajet en laissant des réservations « confirmée ». La
+      // cascade est une garantie du client (WriteBatch) — voir D18.
+      function annulationParConducteur() {
+        return estProprietaire(resource.data.get('conducteurId', ''))
+               && trajetApres().statut == 'annulé';
+      }
+
+      allow update: if passeAAnnulee()
+                    && (annulationParPassager() || annulationParConducteur());
 
       // Une réservation annulée reste visible dans l'historique du passager et
       // du conducteur. La supprimer effacerait la trace d'un engagement pris.
