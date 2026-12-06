@@ -132,10 +132,46 @@ service cloud.firestore {
                     && valeursValides()
                     && donnees().placesRestantes == donnees().placesTotal;
 
-      // Encore refusé : la mise à jour de placesRestantes arrive avec la
-      // transaction de réservation (M7), et l'annulation avec M8. Tant que la
-      // fonctionnalité n'existe pas, la règle reste fermée.
-      allow update: if false;
+      // -----------------------------------------------------------------------
+      // Mise à jour : UNIQUEMENT placesRestantes, et uniquement de ±1, et
+      // uniquement si la réservation correspondante existe après le commit.
+      //
+      // C'est le cœur de la sécurité de la réservation. Sans la condition sur
+      // la réservation, n'importe quel étudiant connecté pourrait décrémenter
+      // les places d'un trajet sans jamais réserver, et le vider par pur
+      // vandalisme.
+      //
+      // Le problème : dans une transaction, chaque écriture est évaluée contre
+      // l'état AVANT le commit. Au moment où cette règle s'exécute, la
+      // réservation n'existe pas encore — un exists() ou un get() échouerait.
+      //
+      // getAfter() est fait exactement pour cela : il lit le document tel
+      // qu'il sera APRÈS le commit. La règle peut donc exiger « les places ont
+      // baissé de un ET une réservation confirmée à mon nom existe ensuite »,
+      // ce qui lie indissociablement les deux écritures.
+      // -----------------------------------------------------------------------
+      function maReservationApres() {
+        return getAfter(/databases/$(database)/documents/reservations/$(trajetId + '_' + request.auth.uid)).data;
+      }
+
+      function seulesPlacesRestantesChangent() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['placesRestantes']);
+      }
+
+      allow update: if estConnecte()
+                    && seulesPlacesRestantesChangent()
+                    && request.resource.data.placesRestantes >= 0
+                    && request.resource.data.placesRestantes <= resource.data.placesTotal
+                    && (
+                         // Réservation : une place en moins, réservation confirmée.
+                         (request.resource.data.placesRestantes == resource.data.placesRestantes - 1
+                          && maReservationApres().statut == 'confirmée')
+                         ||
+                         // Annulation : une place en plus, réservation annulée.
+                         (request.resource.data.placesRestantes == resource.data.placesRestantes + 1
+                          && maReservationApres().statut == 'annulée')
+                       );
+
       allow delete: if false;
 
       // -----------------------------------------------------------------------
@@ -170,6 +206,68 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // Réservations : reservations/{trajetId}_{passagerId}
+    //
+    // L'identifiant est DÉTERMINISTE (décision D8), et la règle l'impose :
+    // il doit valoir exactement trajetId + '_' + passagerId. Trois effets,
+    // tous nécessaires :
+    //   - une double réservation du même passager est impossible, puisque la
+    //     seconde viserait le même document ;
+    //   - la règle qui protège le téléphone du conducteur peut faire un
+    //     exists() sur un chemin exact — les règles ne savent pas requêter ;
+    //   - la règle du trajet ci-dessus peut retrouver la réservation avec
+    //     getAfter() sans connaître autre chose que le trajet et l'appelant.
+    // -------------------------------------------------------------------------
+    match /reservations/{reservationId} {
+
+      function trajetAvant() {
+        return get(/databases/$(database)/documents/trajets/$(request.resource.data.trajetId)).data;
+      }
+
+      function trajetApres() {
+        return getAfter(/databases/$(database)/documents/trajets/$(request.resource.data.trajetId)).data;
+      }
+
+      function trajetDe(id) {
+        return get(/databases/$(database)/documents/trajets/$(id)).data;
+      }
+
+      // Le passager concerné, ou le conducteur du trajet. Personne d'autre :
+      // une réservation porte le téléphone du passager.
+      allow read: if estProprietaire(resource.data.passagerId)
+                  || estProprietaire(trajetDe(resource.data.trajetId).conducteurId);
+
+      allow create: if estProprietaire(request.resource.data.passagerId)
+                    && reservationId == request.resource.data.trajetId + '_' + request.resource.data.passagerId
+                    && request.resource.data.keys().hasOnly([
+                         'trajetId', 'passagerId', 'statut', 'dateReservation', 'telephonePassager'
+                       ])
+                    && request.resource.data.statut == 'confirmée'
+                    && request.resource.data.telephonePassager is string
+                    // Le trajet doit être réservable AU MOMENT du commit.
+                    && trajetAvant().statut == 'actif'
+                    && trajetAvant().dateHeure > request.time
+                    && trajetAvant().placesRestantes > 0
+                    // On ne réserve pas son propre trajet.
+                    && trajetAvant().conducteurId != request.auth.uid
+                    // Et la place doit effectivement avoir été décomptée : sans
+                    // cette ligne, un passager pourrait créer une réservation
+                    // sans toucher au trajet, et le surbooker.
+                    && trajetApres().placesRestantes == trajetAvant().placesRestantes - 1;
+
+      // Annulation (F7) : seul le statut change, et seulement dans ce sens.
+      allow update: if estProprietaire(resource.data.passagerId)
+                    && resource.data.statut == 'confirmée'
+                    && request.resource.data.statut == 'annulée'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut'])
+                    && trajetApres().placesRestantes == trajetAvant().placesRestantes + 1;
+
+      // Une réservation annulée reste visible dans l'historique du passager et
+      // du conducteur. La supprimer effacerait la trace d'un engagement pris.
+      allow delete: if false;
     }
   }
 }

@@ -2,22 +2,28 @@ package tn.fsm.covoitfsm.ui.trajets;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
 import tn.fsm.covoitfsm.R;
+import tn.fsm.covoitfsm.data.firestore.Reponse;
+import tn.fsm.covoitfsm.data.model.Reservation;
 import tn.fsm.covoitfsm.data.model.Trajet;
 import tn.fsm.covoitfsm.data.model.Utilisateur;
 import tn.fsm.covoitfsm.ui.common.Resource;
 
 /**
- * Détail d'un trajet (F5). Le bouton « Réserver » arrive au Milestone 7.
+ * Détail d'un trajet (F5), réservation (F6) et annulation (F7).
  */
 public class TrajetDetailActivity extends AppCompatActivity {
 
@@ -34,8 +40,13 @@ public class TrajetDetailActivity extends AppCompatActivity {
     private TextView textePointRencontre;
     private TextView texteConducteur;
     private TextView texteTelephone;
+    private TextView texteStatutReservation;
+    private Button boutonAction;
     private ProgressBar progression;
     private TextView texteErreur;
+
+    @Nullable private Trajet trajetCourant;
+    private boolean jaiReserve;
 
     private final SimpleDateFormat formatDate =
             new SimpleDateFormat("EEEE d MMMM yyyy 'à' HH:mm", FR);
@@ -54,6 +65,8 @@ public class TrajetDetailActivity extends AppCompatActivity {
         textePointRencontre = findViewById(R.id.textePointRencontre);
         texteConducteur = findViewById(R.id.texteConducteur);
         texteTelephone = findViewById(R.id.texteTelephone);
+        texteStatutReservation = findViewById(R.id.texteStatutReservation);
+        boutonAction = findViewById(R.id.boutonAction);
         progression = findViewById(R.id.progression);
         texteErreur = findViewById(R.id.texteErreur);
 
@@ -66,8 +79,18 @@ public class TrajetDetailActivity extends AppCompatActivity {
         }
         viewModel.initialiser(trajetId);
 
+        boutonAction.setOnClickListener(v -> {
+            if (jaiReserve) {
+                viewModel.annuler();
+            } else {
+                viewModel.reserver();
+            }
+        });
+
         viewModel.getTrajet().observe(this, this::afficherTrajet);
         viewModel.getConducteur().observe(this, this::afficherConducteur);
+        viewModel.getMaReservation().observe(this, this::afficherMaReservation);
+        viewModel.getEtatAction().observe(this, this::afficherAction);
     }
 
     private void afficherTrajet(Resource<Trajet> etat) {
@@ -82,23 +105,24 @@ public class TrajetDetailActivity extends AppCompatActivity {
         }
 
         texteErreur.setVisibility(View.GONE);
-        Trajet trajet = etat.getDonnees();
+        trajetCourant = etat.getDonnees();
 
         texteTrajet.setText(getString(R.string.trajet_ligne,
-                trajet.getVilleDepart(), trajet.getVilleArrivee()));
-        texteDate.setText(trajet.getDateHeure() == null
-                ? "" : formatDate.format(trajet.getDateHeure()));
-        // Mis à jour en direct : la transaction de réservation du Milestone 7
-        // fera diminuer ce nombre sans que l'écran ait à redemander quoi que
-        // ce soit.
+                trajetCourant.getVilleDepart(), trajetCourant.getVilleArrivee()));
+        texteDate.setText(trajetCourant.getDateHeure() == null
+                ? "" : formatDate.format(trajetCourant.getDateHeure()));
+        // Ce compteur descend en direct quand un autre passager réserve :
+        // c'est le listener temps réel, pas un rafraîchissement manuel.
         textePlaces.setText(getResources().getQuantityString(
                 R.plurals.detail_places_restantes,
-                trajet.getPlacesRestantes(),
-                trajet.getPlacesRestantes(),
-                trajet.getPlacesTotal()));
-        textePrix.setText(getString(R.string.detail_prix, trajet.getPrixParPlace()));
+                trajetCourant.getPlacesRestantes(),
+                trajetCourant.getPlacesRestantes(),
+                trajetCourant.getPlacesTotal()));
+        textePrix.setText(getString(R.string.detail_prix, trajetCourant.getPrixParPlace()));
         textePointRencontre.setText(getString(R.string.detail_point_rencontre,
-                trajet.getPointRencontre()));
+                trajetCourant.getPointRencontre()));
+
+        majAction();
     }
 
     private void afficherConducteur(Resource<Utilisateur> etat) {
@@ -106,13 +130,85 @@ public class TrajetDetailActivity extends AppCompatActivity {
             texteConducteur.setText(getString(R.string.detail_conducteur,
                     etat.getDonnees().getNom()));
         }
-        // Un profil de conducteur illisible n'empêche pas d'afficher le
-        // trajet : on laisse la ligne vide plutôt que de bloquer l'écran.
+    }
+
+    private void afficherMaReservation(Reponse<Reservation> reponse) {
+        Reservation r = reponse.getDonnees();
+        jaiReserve = reponse.estPresent() && r != null && r.estConfirmee();
+        majAction();
+    }
+
+    /**
+     * Décide ce que le bouton propose, à partir de l'état réel.
+     *
+     * <p>Un seul endroit décide, à partir du trajet ET de la réservation. Les
+     * laisser se peindre séparément produirait des états incohérents — par
+     * exemple « Réserver » encore actif sur un trajet devenu complet.
+     */
+    private void majAction() {
+        if (trajetCourant == null) {
+            return;
+        }
+
+        if (viewModel.estMonTrajet(trajetCourant)) {
+            texteStatutReservation.setText(R.string.detail_votre_trajet);
+            texteStatutReservation.setVisibility(View.VISIBLE);
+            boutonAction.setVisibility(View.GONE);
+            texteTelephone.setVisibility(View.GONE);
+            return;
+        }
+
+        if (jaiReserve) {
+            texteStatutReservation.setText(R.string.detail_vous_avez_reserve);
+            texteStatutReservation.setVisibility(View.VISIBLE);
+            boutonAction.setText(R.string.action_annuler_reservation);
+            boutonAction.setVisibility(View.VISIBLE);
+            boutonAction.setEnabled(true);
+            // Le numéro devient lisible : la règle de sécurité l'autorise dès
+            // qu'une réservation existe. L'affichage arrive au Milestone 9.
+            texteTelephone.setVisibility(View.GONE);
+            return;
+        }
+
+        texteTelephone.setVisibility(View.VISIBLE);
+        boolean reservable = trajetCourant.estReservable(new Date());
+        boutonAction.setText(R.string.action_reserver);
+        boutonAction.setVisibility(View.VISIBLE);
+        boutonAction.setEnabled(reservable);
+
+        if (!reservable) {
+            texteStatutReservation.setText(trajetCourant.getPlacesRestantes() <= 0
+                    ? R.string.detail_complet : R.string.erreur_trajet_termine);
+            texteStatutReservation.setVisibility(View.VISIBLE);
+        } else {
+            texteStatutReservation.setVisibility(View.GONE);
+        }
+    }
+
+    private void afficherAction(Resource<Boolean> etat) {
+        boolean enCours = etat.estChargement();
+        progression.setVisibility(enCours ? View.VISIBLE : View.GONE);
+        boutonAction.setEnabled(!enCours);
+
+        if (etat.estErreur()) {
+            texteErreur.setText(etat.getMessageErreur());
+            texteErreur.setVisibility(View.VISIBLE);
+            majAction();
+            return;
+        }
+        if (etat.estSucces()) {
+            texteErreur.setVisibility(View.GONE);
+            Toast.makeText(this,
+                    Boolean.TRUE.equals(etat.getDonnees())
+                            ? R.string.reservation_confirmee : R.string.reservation_annulee,
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void afficherErreur(int message) {
         progression.setVisibility(View.GONE);
         texteTelephone.setVisibility(View.GONE);
+        boutonAction.setVisibility(View.GONE);
         texteErreur.setText(message);
         texteErreur.setVisibility(View.VISIBLE);
     }

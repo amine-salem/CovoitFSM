@@ -34,6 +34,23 @@ public class ReservationTest {
         assertNotEquals(b, c);
     }
 
+    /**
+     * Les statuts portent des accents, et ils doivent correspondre AU BYTE PRÈS
+     * à ceux écrits dans firestore.rules. Si le compilateur lit les sources
+     * dans un autre encodage que l'UTF-8 — ce qui est le défaut historique de
+     * javac sous Windows — la constante devient autre chose, la règle de
+     * sécurité ne reconnaît plus la valeur, et toute réservation est refusée
+     * avec un PERMISSION_DENIED parfaitement opaque.
+     *
+     * <p>Les séquences d'échappement \\u ne dépendent, elles, d'aucun encodage
+     * de fichier : c'est la seule façon fiable d'écrire l'attendu.
+     */
+    @Test
+    public void statuts_sontEncodesEnUtf8() {
+        assertEquals("confirmée", Reservation.STATUT_CONFIRMEE);
+        assertEquals("annulée", Reservation.STATUT_ANNULEE);
+    }
+
     @Test
     public void statut_estCompareParValeur() {
         Reservation r = new Reservation();

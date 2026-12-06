@@ -55,6 +55,13 @@
     <string name="detail_point_rencontre">Point de rencontre : %1$s</string>
     <string name="detail_prix">Prix par place : %1$.2f TND</string>
     <string name="detail_telephone_masque">Le numéro du conducteur sera visible après réservation</string>
+    <string name="action_reserver">Réserver une place</string>
+    <string name="action_annuler_reservation">Annuler ma réservation</string>
+    <string name="reservation_confirmee">Place réservée</string>
+    <string name="reservation_annulee">Réservation annulée</string>
+    <string name="detail_vous_avez_reserve">Vous avez réservé ce trajet</string>
+    <string name="detail_votre_trajet">Vous êtes le conducteur de ce trajet</string>
+    <string name="detail_complet">Ce trajet est complet</string>
 
     <!-- Divers -->
     <string name="chargement">Chargement…</string>
