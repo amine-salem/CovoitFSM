@@ -292,6 +292,85 @@ confirmée après pour décompter, confirmée avant et annulée après pour rend
 
 - **Statut** : corrigés et vérifiés le 2026-12-06, 9 cas sur 9.
 
+## D18 — Ce que la cascade d'annulation ne peut pas garantir (D9 à l'épreuve)
+
+- **Problème** : D9 a tranché pour une cascade atomique. En l'implémentant, deux
+  limites sont apparues, et aucune n'est contournable sans serveur.
+- **Limite 1 — les règles ne peuvent pas EXIGER la cascade.** Une règle de
+  sécurité ne sait pas énumérer une collection. Elle peut donc interdire au
+  conducteur d'annuler une réservation isolément (c'est fait : la règle exige
+  via `getAfter()` que le trajet devienne `annulé` dans le même commit), mais
+  rien n'empêche d'annuler le trajet en laissant des réservations
+  `confirmée`. La cascade est une garantie **du client**, pas des règles.
+- **Limite 2 — la requête n'est pas dans le lot.** Un `WriteBatch` est atomique
+  pour ses écritures, mais la liste des réservations à annuler vient d'une
+  requête exécutée **avant** le commit. Un passager qui réserve entre les deux
+  garde une réservation confirmée sur un trajet annulé.
+- **Pourquoi pas une transaction** : une transaction Firestore ne lit que des
+  documents **désignés par référence**, jamais une requête. Elle ne peut donc
+  pas exprimer cette opération du tout. Ce n'est pas un compromis de confort,
+  c'est une impossibilité.
+- **Conséquences assumées** : l'annulation est **idempotente**, donc la relancer
+  rattrape une réservation arrivée en retard. Et l'interface ne fait pas
+  confiance aux deux statuts séparément : dans « Mes réservations », un trajet
+  `annulé` prime sur une réservation restée `confirmée`, sinon le passager irait
+  attendre un trajet qui n'aura pas lieu.
+- **Statut** : appliquée et testée le 2026-12-06. Le test
+  `tests/regles/annulation_conducteur.py` **affirme la limite** au lieu de la
+  passer sous silence.
+
+## D19 — « Les règles ne sont pas des filtres » : une requête doit filtrer sur le champ qui l'autorise
+
+- **Problème** : la liste des passagers d'un trajet était refusée alors que la
+  lecture du même document, un par un, passait. L'émulateur a nommé la cause :
+  `Property passagerId is undefined on object. for 'list'`.
+- **Cause** : sur la lecture d'un **seul** document, `resource.data` est le
+  document réel. Sur une **requête**, Firestore ne lit pas les documents pour
+  décider : il évalue la règle contre les **contraintes de la requête**.
+  `resource.data` ne contient donc que les champs filtrés, et lire tout autre
+  champ ne renvoie pas `false` — cela lève une erreur d'évaluation, qui refuse
+  la requête **entière**.
+- **Choix** : deux mesures, indissociables.
+  1. Dans les règles, `resource.data.get(champ, '')` et jamais `.champ`, pour
+     qu'un champ non contraint vaille `''` au lieu de faire exploser la règle.
+  2. Côté client, **toute requête filtre sur le champ qui l'autorise** :
+     `passagerId` pour « Mes réservations », `conducteurId` pour la liste des
+     passagers. Ce filtre n'est pas une commodité, c'est une condition de
+     validité.
+- **Compromis** : la requête des passagers porte trois égalités
+  (`conducteurId`, `trajetId`, `statut`) là où deux auraient suffi
+  fonctionnellement, et exige donc son index composite. Le code le dit
+  explicitement, sans quoi quelqu'un retirerait un jour le filtre « inutile »
+  et casserait l'écran.
+- **À noter** : ce filtre n'affaiblit rien. Un étudiant qui interroge avec
+  `conducteurId == son propre uid` obtient une réponse **autorisée mais vide**.
+  Autorisé ne veut pas dire qu'il voit quelque chose.
+- **Statut** : appliquée le 2026-12-06, et vérifiée dans les deux sens (requête
+  sans le filtre → refusée ; requête d'un inconnu se déclarant conducteur →
+  refusée).
+
+## D20 — Le trajet d'une réservation : écouté, pas recopié
+
+- **Problème** : une réservation ne porte que `trajetId`. « Mes réservations »
+  a besoin des villes et de l'heure de départ, qui vivent dans le trajet.
+- **Options** : (a) recopier un résumé du trajet dans la réservation, comme on
+  l'a fait pour `conducteurId` ; (b) écouter chaque trajet et recombiner dans le
+  ViewModel avec un `MediatorLiveData`.
+- **Choix** : **(b)**.
+- **Raisonnement** : les deux cas ressemblants sont en fait opposés.
+  `conducteurId` **ne change jamais**, donc le recopier est sans risque — et
+  nécessaire, puisque les règles ne savent pas requêter (voir D19). L'état d'un
+  trajet, lui, **change** : et le seul état que cet écran doit absolument
+  montrer juste est « ce trajet a été annulé ». Une copie figée afficherait
+  précisément l'information périmée que l'utilisateur a besoin de voir changer.
+- **Compromis** : un listener Firestore par trajet distinct. Acceptable pour les
+  réservations d'un seul étudiant, à revoir pour une liste de grande taille. Les
+  sources sont **retirées** quand elles ne servent plus, et le
+  `MediatorLiveData` n'écoute que lorsqu'il est lui-même observé : les listeners
+  s'arrêtent donc quand l'écran passe en arrière-plan.
+- **Statut** : appliquée le 2026-12-06. Même schéma réutilisé pour les noms des
+  passagers, qui vivent dans `users/{uid}` et non dans la réservation.
+
 ---
 
 ## Défauts adoptés sans décision formelle

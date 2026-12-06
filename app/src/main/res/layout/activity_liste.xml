@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Mise en page partagée par « Mes trajets » et « Mes réservations ».
+
+    Un seul fichier pour deux écrans, et non deux copies : la structure est
+    identique au pixel près, et seul le message de liste vide diffère — il est
+    donc posé par le code de chaque Activity. Deux fichiers jumeaux auraient
+    dérivé l'un de l'autre à la première retouche, exactement comme deux listes
+    de villes à maintenir en parallèle (voir MainActivity.preparerFiltresVilles).
+
+    État vide et état d'erreur sont deux vues distinctes : « aucun trajet » est
+    un succès, pas une panne. Les confondre est le défaut le plus courant des
+    listes.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/racine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ProgressBar
+        android:id="@+id/progression"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="24dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/texteVide"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:gravity="center"
+        android:padding="16dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/texteErreur"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:gravity="center"
+        android:padding="16dp"
+        android:textColor="?attr/colorError"
+        android:visibility="gone" />
+
+    <!--
+        0dp + weight, et surtout PAS match_parent : dans un LinearLayout
+        vertical, un enfant en match_parent réclame toute la hauteur du parent
+        et chasse ses frères hors de l'écran.
+    -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/liste"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:clipToPadding="false"
+        android:paddingBottom="16dp" />
+
+</LinearLayout>

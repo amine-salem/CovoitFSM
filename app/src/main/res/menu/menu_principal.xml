@@ -11,6 +11,14 @@
         android:title="@string/action_publier_trajet" />
 
     <item
+        android:id="@+id/menuMesTrajets"
+        android:title="@string/action_mes_trajets" />
+
+    <item
+        android:id="@+id/menuMesReservations"
+        android:title="@string/action_mes_reservations" />
+
+    <item
         android:id="@+id/menuProfil"
         android:title="@string/action_mon_profil" />
 

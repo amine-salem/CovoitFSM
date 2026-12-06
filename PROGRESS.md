@@ -6,13 +6,30 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 8 — terminé le 2026-12-06.**
+
+« Mes trajets » et « Mes réservations » fonctionnent, le conducteur voit ses
+passagers avec leur numéro, et l'annulation d'un trajet en cascade est
+vérifiée. Les huit Activities du cahier des charges existent désormais.
+
+Un défaut de règles a été trouvé en route, et c'est le plus instructif du
+projet jusqu'ici : **les règles ne sont pas des filtres** (D19). La liste des
+passagers était refusée alors que la lecture du même document un par un
+passait. L'émulateur a donné la cause mot pour mot
+(`Property passagerId is undefined on object. for 'list'`) ; la production
+n'aurait dit que « Missing or insufficient permissions ».
+
+**Prochain : Milestone 9 — contact et composeur téléphonique (F10).**
+
+---
+
 **Milestone 7 — terminé le 2026-12-06.**
 
 Réservation et annulation fonctionnent de bout en bout, places restantes mises
 à jour en direct. Les règles sont vérifiées par une suite automatisée sur
 l'émulateur local, et la surréservation est démontrée impossible.
 
-**Prochain : Milestone 8 — mes trajets, mes réservations, passagers.**
+**Prochain : Milestone 8 — mes trajets, mes réservations, passagers.** *(fait)*
 
 ---
 
@@ -108,7 +125,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 5 | Publication d'un trajet : écran, validation, écriture | **terminé** |
 | 6 | Recherche de trajets : filtres, RecyclerView, détail | **terminé** |
 | 7 | Réservations : transaction, temps réel, annulation | **terminé** |
-| 8 | Mes trajets / mes réservations, passagers, annulation conducteur | à faire |
+| 8 | Mes trajets / mes réservations, passagers, annulation conducteur | **terminé** |
 | 9 | Contact : récupération autorisée du numéro, composeur | à faire |
 | 10 | Security rules et tests multi-utilisateurs | à faire |
 | 11 | Finalisation MVP, icône, documentation, soutenance | à faire |
@@ -118,6 +135,124 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 8 — 2026-12-06
+
+**Mes trajets, mes réservations, passagers, annulation du trajet (F8, F9).**
+
+Ordre de travail : les règles et les index d'abord, prouvés sur l'émulateur,
+puis le code d'écran. C'est ce qui a permis de trouver le défaut ci-dessous en
+quelques secondes au lieu de le chercher à travers l'interface.
+
+#### `conducteurId` recopié sur la réservation
+
+Le conducteur liste ses passagers avec `where trajetId == X`. L'ancienne règle
+de lecture retrouvait le conducteur par un `get()` sur le trajet, **par
+document renvoyé**. Firestore plafonne les accès documentaires d'une règle à 10
+pour une lecture simple et **20 pour une requête entière** : au-delà de vingt
+réservations, la requête n'aurait pas été lente, elle aurait été **refusée**.
+Le champ est donc recopié à la création, et la règle impose
+`conducteurId == trajet.conducteurId` — non falsifiable, et de fait obligatoire
+(un champ absent fait échouer la comparaison, pas la rendre fausse).
+
+#### Le défaut : les règles ne sont pas des filtres
+
+La requête des passagers revenait en 403 alors que la lecture du **même
+document**, un par un, revenait en 200. Quatre secondes d'émulateur ont donné
+la cause exacte :
+
+```
+Property passagerId is undefined on object. for 'list' @ L312
+```
+
+Sur une requête, Firestore n'évalue pas la règle contre les documents mais
+contre les **contraintes de la requête**. `resource.data` ne contient que les
+champs filtrés ; lire un autre champ lève une erreur d'évaluation, qui refuse
+la requête entière. Deux corrections, détaillées en **D19** : `get(champ, '')`
+partout dans les règles, et **toute requête filtre sur le champ qui
+l'autorise**.
+
+#### Règles vérifiées — 20 cas sur 20
+
+`tests/regles/annulation_conducteur.py`
+
+| Cas | Attendu | Obtenu |
+|---|---|---|
+| conducteur : requête sur ses passagers | 200 | 200 |
+| conducteur : lit la réservation de son passager | 200 | 200 |
+| inconnu : lit cette réservation | 403 | 403 |
+| conducteur **sans** le filtre `conducteurId` | 403 | 403 |
+| inconnu se déclarant conducteur | 403 | 403 |
+| inconnu sur son propre `conducteurId` | 200, **0 document** | 200, 0 |
+| **conducteur : éjecter un passager, trajet toujours actif** | **403** | **403** |
+| conducteur : changer la ville de départ | 403 | 403 |
+| conducteur : annuler + modifier la ville dans le même commit | 403 | 403 |
+| un passager annule le trajet | 403 | 403 |
+| un inconnu annule le trajet | 403 | 403 |
+| un inconnu annule la réservation | 403 | 403 |
+| conducteur : trajet `annulé` + réservation `annulée`, un commit | 200 | 200 |
+| conducteur : trajet `annulé` → `actif` | 403 | 403 |
+| conducteur : réservation `annulée` → `confirmée` | 403 | 403 |
+| passager : réservation `annulée` → `confirmée` | 403 | 403 |
+| passager : `conducteurId` falsifié à la création | 403 | 403 |
+| passager : `conducteurId` correct + décrément | 200 | 200 |
+| passager : annulation + place rendue (non-régression) | 200 | 200 |
+| conducteur : annuler le trajet **seul** | 200 | 200 |
+
+Le dernier cas **affirme une limite** au lieu de la cacher : une règle ne sait
+pas énumérer une collection, donc la cascade complète ne peut pas être exigée
+par les règles. Voir **D18**.
+
+Les deux suites antérieures passent toujours : `suite_regles.py` 9/9 et
+`course_derniere_place.py` (surréservation toujours impossible). La seconde a
+d'abord échoué — son harnais écrivait une réservation **sans** `conducteurId`,
+donc la règle de création la refusait. Son verdict distingue maintenant
+« premier commit refusé » de « surréservation possible » : les confondre
+envoyait chercher un bug qui n'existait pas, et c'est le cinquième harnais de
+ce projet à déformer ses propres entrées.
+
+#### Vérification dans l'application, sur l'émulateur Android
+
+| Étape | Résultat |
+|---|---|
+| menu → « Mes trajets » | le trajet publié par le compte connecté, seul |
+| ordre de la liste | `dateHeure DESC` : janvier 2027 avant décembre 2026 |
+| menu → « Mes réservations » | la réservation de M7, « Réservation annulée », avec ses villes et sa date |
+| ouvrir son propre trajet | « Passagers », « Aucun passager pour le moment », « Annuler ce trajet » |
+| ouvrir le trajet d'un autre | **aucun** bloc conducteur, numéro toujours masqué |
+| « Annuler ce trajet » | dialogue de confirmation, texte explicite sur le caractère définitif |
+| après confirmation | statut passé à « Annulé » **en direct**, bouton disparu, sans rafraîchissement |
+| retour à « Mes trajets » | le trajet annulé y figure, marqué « Annulé » ; l'autre non |
+| retour à la recherche | le trajet annulé a **disparu** (filtre `statut == actif`) |
+
+#### Deux points secondaires réglés en passant
+
+- **Le compteur de passagers est masqué quand la liste est vide**, au lieu
+  d'afficher « 0 passager ». Au passage, cela évite un faux pas visible :
+  Android choisit la forme du pluriel selon la langue de **l'appareil**, pas
+  celle des chaînes. L'émulateur est en `en-US`, donc zéro prenait la forme
+  `other` et l'interface française affichait « 0 passagers ».
+- **Le bloc du conducteur est remis à `GONE` explicitement** pour tout autre
+  visiteur, et sur l'écran d'erreur. Les vues sont réutilisées, pas
+  reconstruites.
+
+#### Reste ouvert
+
+**La cascade avec au moins un passager n'a pas été vérifiée dans
+l'application.** Au niveau des règles, elle l'est (cas 13 ci-dessus, avec une
+vraie réservation confirmée) ; mais le chemin `WriteBatch` du code n'a été
+exercé qu'avec zéro passager, parce qu'il faut deux comptes et que les mots de
+passe des comptes de test ne sont pas notés. C'est exactement l'objet du test
+multi-utilisateurs du Milestone 10.
+
+Aucune réservation `confirmée` n'existe en production (les deux trajets de test
+affichent toutes leurs places), donc la réservation antérieure à ce milestone,
+qui n'a pas de `conducteurId`, n'a **pas** besoin d'être complétée : elle est
+`annulée`, et la liste des passagers filtre sur `statut == confirmée`.
+
+28 tests unitaires (26 avant), dont les bornes de `Trajet.estAnnulable`.
+
+---
 
 ### Milestone 7 — 2026-12-06
 

@@ -43,6 +43,25 @@ public class Reservation {
 
     private String trajetId;
     private String passagerId;
+
+    /**
+     * Le conducteur du trajet, recopié ici à la création.
+     *
+     * <p>C'est une <b>duplication assumée</b> : l'information vit déjà dans le
+     * trajet. Elle est nécessaire parce que le conducteur liste ses passagers
+     * avec {@code where trajetId == X}, et qu'une règle de sécurité ne sait pas
+     * requêter. Sans ce champ, la règle de lecture devrait faire un
+     * {@code get()} sur le trajet pour <b>chaque</b> document renvoyé — or
+     * Firestore plafonne les accès documentaires d'une règle à 10 pour une
+     * lecture simple et à 20 pour une requête entière. Au-delà, la requête
+     * n'est pas ralentie : elle <b>échoue</b>.
+     *
+     * <p>La règle de création impose
+     * {@code conducteurId == trajet.conducteurId}, donc un passager ne peut pas
+     * y écrire n'importe quoi. Même motif que {@code ContactTrajet.conducteurId}.
+     */
+    private String conducteurId;
+
     private String statut;
     private Date dateReservation;
     private String telephonePassager;
@@ -90,6 +109,14 @@ public class Reservation {
 
     public void setPassagerId(String passagerId) {
         this.passagerId = passagerId;
+    }
+
+    public String getConducteurId() {
+        return conducteurId;
+    }
+
+    public void setConducteurId(String conducteurId) {
+        this.conducteurId = conducteurId;
     }
 
     public String getStatut() {

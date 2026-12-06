@@ -87,16 +87,61 @@ def commit(writes, uid):
     return appel("POST", f"{DOCS}:commit", {"writes": writes}, jeton(uid))
 
 
-def ecriture_resa(statut=CONFIRMEE, creer=True, pid=None):
+def champs_resa(statut=CONFIRMEE, pid=None, cid=None):
+    """Field map of a reservation document.
+
+    conducteurId was added at Milestone 8: the driver's passenger list is a
+    QUERY, and resolving the driver with a get() per returned document would
+    hit the rules' 20-document access cap and fail the query outright.
+    """
+    return {"trajetId": s(TRAJET), "passagerId": s(pid or PASSAGER),
+            "conducteurId": s(cid or CONDUCTEUR), "statut": s(statut),
+            "dateReservation": {"timestampValue": "2026-12-06T12:00:00Z"},
+            "telephonePassager": s("55443322")}
+
+
+def ecriture_resa(statut=CONFIRMEE, creer=True, pid=None, cid=None):
     w = {"update": {
         "name": f"projects/{PID}/databases/(default)/documents/reservations/{RESA}",
-        "fields": {"trajetId": s(TRAJET), "passagerId": s(pid or PASSAGER),
-                   "statut": s(statut),
-                   "dateReservation": {"timestampValue": "2026-12-06T12:00:00Z"},
-                   "telephonePassager": s("55443322")}}}
+        "fields": champs_resa(statut, pid, cid)}}
     if creer:
         w["currentDocument"] = {"exists": False}
     return w
+
+
+def ecriture_statut_resa(statut=ANNULEE, resa=None):
+    """Status-only update, the shape both cancellations use."""
+    cible = resa or RESA
+    return {"update": {
+        "name": f"projects/{PID}/databases/(default)/documents/reservations/{cible}",
+        "fields": {"statut": s(statut)}},
+        "updateMask": {"fieldPaths": ["statut"]}}
+
+
+def ecriture_statut_trajet(statut):
+    return {"update": {
+        "name": f"projects/{PID}/databases/(default)/documents/trajets/{TRAJET}",
+        "fields": {"statut": s(statut)}},
+        "updateMask": {"fieldPaths": ["statut"]}}
+
+
+def semer_resa(statut=CONFIRMEE, pid=None, cid=None, resa=None):
+    """Seed a reservation as 'owner', which bypasses the rules entirely."""
+    cible = resa or RESA
+    appel("PATCH", f"{DOCS}/reservations/{cible}",
+          {"fields": champs_resa(statut, pid, cid)}, "owner")
+
+
+def statut_trajet():
+    code, body = appel("GET", f"{DOCS}/trajets/{TRAJET}", None, "owner")
+    return json.loads(body)["fields"]["statut"]["stringValue"]
+
+
+def statut_resa(resa=None):
+    code, body = appel("GET", f"{DOCS}/reservations/{resa or RESA}", None, "owner")
+    if code != 200:
+        return f"absente ({code})"
+    return json.loads(body)["fields"]["statut"]["stringValue"]
 
 
 def ecriture_places(n):

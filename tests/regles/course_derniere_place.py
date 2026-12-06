@@ -18,7 +18,7 @@ import sys
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from essai_regles import DOCS, PID, TRAJET, appel, i, jeton, s
+from essai_regles import CONDUCTEUR, DOCS, PID, TRAJET, appel, i, jeton, s
 
 A, B = "passager-a", "passager-b"
 NOM = f"projects/{PID}/databases/(default)/documents"
@@ -26,7 +26,7 @@ NOM = f"projects/{PID}/databases/(default)/documents"
 
 def preparer():
     appel("PATCH", f"{DOCS}/trajets/{TRAJET}", {"fields": {
-        "conducteurId": s("conducteur-uid"), "villeDepart": s("Monastir"),
+        "conducteurId": s(CONDUCTEUR), "villeDepart": s("Monastir"),
         "villeArrivee": s("Tunis"),
         "dateHeure": {"timestampValue": "2027-06-01T08:00:00Z"},
         "placesTotal": i(2), "placesRestantes": i(1),
@@ -49,6 +49,9 @@ def reserver(uid, restantes_lues, version_lue):
     writes = [
         {"update": {"name": f"{NOM}/reservations/{TRAJET}_{uid}",
                     "fields": {"trajetId": s(TRAJET), "passagerId": s(uid),
+                               # Depuis le Milestone 8, la regle de creation
+                               # exige ce champ, recopie du trajet.
+                               "conducteurId": s(CONDUCTEUR),
                                "statut": s("confirm\u00e9e"),
                                "dateReservation": {"timestampValue": "2026-12-06T12:00:00Z"},
                                "telephonePassager": s("55443322")}},
@@ -86,7 +89,22 @@ print(f"\n  places restantes au final : {restantes_fin}")
 print(f"  reservations confirmees   : {confirmees}")
 
 ok = cA == 200 and cB != 200 and restantes_fin == 0 and confirmees == 1
-print("\n==> " + ("PAS DE SURRESERVATION : une place, un seul gagnant, "
-                 "le second refuse sur version perimee."
-                 if ok else "PROBLEME : surreservation possible !"))
+if ok:
+    verdict = ("PAS DE SURRESERVATION : une place, un seul gagnant, "
+               "le second refuse sur version perimee.")
+elif cA != 200:
+    # Distinguer ce cas est essentiel. Quatre harnais de test ont deja deforme
+    # leurs entrees dans ce projet : un PREMIER commit refuse veut dire que le
+    # scenario n'a pas eu lieu, PAS que la surreservation est possible.
+    # Confondre les deux envoie chercher un bug qui n'existe pas.
+    verdict = (f"TEST NON CONCLUANT : le premier commit a ete refuse "
+               f"(HTTP {cA} {sA}). Le scenario n'a pas eu lieu -- verifier le "
+               f"harnais avant d'accuser les regles.")
+elif confirmees > 1:
+    verdict = "PROBLEME : surreservation possible !"
+else:
+    verdict = (f"PROBLEME : etat final inattendu ({restantes_fin} place(s), "
+               f"{confirmees} confirmee(s)).")
+print()
+print("==> " + verdict)
 sys.exit(0 if ok else 1)

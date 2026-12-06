@@ -71,6 +71,26 @@ public class Trajet {
         return estActif() && !estTermine(maintenant) && placesRestantes > 0;
     }
 
+    /**
+     * Un trajet annulable par son conducteur (F9) est actif et pas encore
+     * parti.
+     *
+     * <p>Pas de condition sur les places : un trajet complet s'annule comme un
+     * trajet vide — c'est même le cas où l'annulation compte le plus, puisque
+     * des passagers attendent.
+     *
+     * <p>Annuler un trajet déjà parti serait au mieux sans objet, au pire
+     * mensonger : le voyage a eu lieu. Les règles ne l'interdisent pas (elles
+     * ne comparent pas l'heure à l'update), donc c'est bien ici que cette
+     * limite se pose, et c'est pourquoi elle est testée.
+     *
+     * @param maintenant l'instant de référence, passé en paramètre pour que la
+     *                   méthode reste testable sans dépendre de l'horloge
+     */
+    public boolean estAnnulable(Date maintenant) {
+        return estActif() && !estTermine(maintenant);
+    }
+
     public String getId() {
         return id;
     }

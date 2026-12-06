@@ -101,9 +101,9 @@ CovoitFSM/
         │   ├── CovoitApp.java              Application : config Firestore
         │   ├── ui/
         │   │   ├── auth/         LoginActivity, RegisterActivity, AuthViewModel
-        │   │   ├── trajets/      MainActivity, TrajetDetailActivity,
-        │   │   │                 PublierTrajetActivity, MesTrajetsActivity
-        │   │   ├── reservations/ MesReservationsActivity + adapter + VM
+        │   │   ├── trajets/      TrajetDetailActivity, PublierTrajetActivity,
+        │   │   │                 MesTrajetsActivity, TrajetAdapter, + leurs VM
+        │   │   ├── reservations/ MesReservationsActivity, ReservationAdapter, VM
         │   │   ├── profil/       ProfilActivity, ProfilViewModel
         │   │   └── common/       Resource.java
         │   ├── data/
@@ -143,10 +143,20 @@ trajets/{id}/prive/contact
 reservations/{trajetId}_{passagerId}      <- identifiant DÉTERMINISTE
     trajetId          string
     passagerId        string
+    conducteurId      string     recopié du trajet (voir ci-dessous)
     statut            string     "confirmée" | "annulée"
     dateReservation   timestamp
     telephonePassager string     écrit par le passager à la réservation
 ```
+
+**Pourquoi `conducteurId` est dupliqué ici** alors qu'il vit déjà dans le
+trajet : le conducteur liste ses passagers par une **requête**, et une règle de
+sécurité ne sait pas requêter. Sans ce champ, la règle de lecture devrait faire
+un `get()` sur le trajet pour **chaque** document renvoyé — or Firestore
+plafonne les accès documentaires d'une règle à 10 pour une lecture simple et 20
+pour une requête entière. Au-delà, la requête est refusée, pas ralentie. La
+règle de création impose `conducteurId == trajet.conducteurId`, donc la copie
+ne peut pas mentir. Même motif que `ContactTrajet.conducteurId`.
 
 Les noms et significations des champs du cahier des charges sont conservés.
 Les deux ajouts (sous-collections `prive/contact`, identifiant déterministe)
@@ -220,6 +230,16 @@ puis `statut = "annulée"` et `placesRestantes + 1` (jamais au-dessus de
 trajet **et** toutes ses réservations `"confirmée"` vers `"annulée"`, dans un
 seul `WriteBatch` atomique.
 
+Un `WriteBatch` et non une transaction, et ce n'est pas un choix de confort :
+une transaction Firestore ne lit que des documents **désignés par référence**,
+jamais une requête. Or la liste des réservations à annuler n'est connaissable
+que par requête. Le batch donne ce qui compte — l'atomicité des écritures, donc
+jamais un trajet annulé dont des passagers se croient encore attendus. Ce qu'il
+ne donne pas : la requête est **hors** du lot, donc un passager qui réserve
+entre la requête et le commit garde une réservation confirmée. L'annulation est
+idempotente, et l'interface fait primer le statut du trajet sur celui de la
+réservation. Voir **D18**.
+
 ## 6. Temps réel
 
 ```
@@ -263,10 +283,24 @@ trajets/{id}                 read: authentifié        create: conducteurId == u
                              delete: jamais (admin via console)
 trajets/{id}/prive/contact   read: conducteur, OU exists(reservations/{id}_{uid})
 reservations/{trajetId}_{passagerId}
-                             read: ce passager, OU le conducteur du trajet
-                             create: passagerId == uid, trajet actif, places > 0
-                             update: sa réservation -> "annulée" seulement
+                             read: ce passager, OU le conducteur (champ conducteurId)
+                             create: passagerId == uid, trajet actif, places > 0,
+                                     conducteurId == celui du trajet
+                             update: -> "annulée" seulement, et soit par le
+                                     passager (place rendue), soit par le
+                                     conducteur SI le trajet devient "annulé"
+                                     dans le même commit (getAfter)
 ```
+
+**Les règles ne sont pas des filtres**, et c'est une contrainte de conception,
+pas une anecdote. Sur la lecture d'un seul document, `resource.data` est le
+document réel ; sur une **requête**, Firestore évalue la règle contre les
+**contraintes de la requête**, donc `resource.data` ne contient que les champs
+filtrés. Lire un autre champ ne renvoie pas `false` : cela lève une erreur
+d'évaluation qui refuse la requête entière. D'où deux obligations permanentes :
+`resource.data.get(champ, '')` dans les règles, et **toute requête filtre sur
+le champ qui l'autorise** (`passagerId` pour « Mes réservations »,
+`conducteurId` pour la liste des passagers). Voir **D19**.
 
 ### Validation côté client vs security rules
 

@@ -8,13 +8,16 @@ import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import tn.fsm.covoitfsm.data.firestore.CheminsFirestore;
 import tn.fsm.covoitfsm.data.firestore.DocumentLiveData;
+import tn.fsm.covoitfsm.data.firestore.QueryLiveData;
 import tn.fsm.covoitfsm.data.firestore.Reponse;
 import tn.fsm.covoitfsm.data.model.Reservation;
 import tn.fsm.covoitfsm.data.model.Trajet;
@@ -63,6 +66,58 @@ public class ReservationRepository {
         return new DocumentLiveData<>(
                 db.collection(CheminsFirestore.RESERVATIONS)
                         .document(Reservation.construireId(trajetId, passagerId)),
+                Reservation.class);
+    }
+
+    /**
+     * Les réservations d'un passager (F8), de la plus récente à la plus
+     * ancienne.
+     *
+     * <p>Le filtre sur {@code passagerId} est ce qui rend la requête
+     * <b>permise</b>, et pas seulement pertinente : voir
+     * {@link #observerPassagers}.
+     */
+    public LiveData<Reponse<List<Reservation>>> observerMesReservations(
+            @NonNull String passagerId) {
+        return new QueryLiveData<>(
+                db.collection(CheminsFirestore.RESERVATIONS)
+                        .whereEqualTo(CheminsFirestore.CHAMP_PASSAGER_ID, passagerId)
+                        .orderBy(CheminsFirestore.CHAMP_DATE_RESERVATION,
+                                Query.Direction.DESCENDING),
+                Reservation.class);
+    }
+
+    /**
+     * Les passagers confirmés d'un trajet, pour son conducteur (F8).
+     *
+     * <p><b>Le filtre {@code conducteurId} n'est pas décoratif : sans lui, les
+     * règles refusent la requête.</b> C'est le principe « les règles ne sont
+     * pas des filtres ». Sur la lecture d'un seul document, la règle voit le
+     * document réel. Sur une <b>requête</b>, Firestore ne lit pas les documents
+     * pour décider : il évalue la règle contre les <b>contraintes de la
+     * requête</b>. {@code resource.data} ne contient donc que les champs
+     * filtrés, et tout autre champ y est absent — le lire ne renvoie pas
+     * {@code false}, cela lève une erreur d'évaluation qui refuse la requête
+     * entière.
+     *
+     * <p>Autrement dit : une requête doit filtrer sur le champ qui l'autorise.
+     * Le défaut a été trouvé sur l'émulateur local, qui a nommé la cause
+     * (« Property passagerId is undefined on object. for 'list' ») là où la
+     * production n'aurait dit que « Missing or insufficient permissions ».
+     *
+     * <p>Ce filtre n'affaiblit rien : un étudiant qui interroge avec
+     * {@code conducteurId == son propre uid} obtient bien une réponse
+     * autorisée, mais vide, puisqu'aucune réservation ne le désigne comme
+     * conducteur.
+     */
+    public LiveData<Reponse<List<Reservation>>> observerPassagers(@NonNull String trajetId,
+                                                                  @NonNull String conducteurId) {
+        return new QueryLiveData<>(
+                db.collection(CheminsFirestore.RESERVATIONS)
+                        .whereEqualTo(CheminsFirestore.CHAMP_CONDUCTEUR_ID, conducteurId)
+                        .whereEqualTo(CheminsFirestore.CHAMP_TRAJET_ID, trajetId)
+                        .whereEqualTo(CheminsFirestore.CHAMP_STATUT,
+                                Reservation.STATUT_CONFIRMEE),
                 Reservation.class);
     }
 
@@ -147,6 +202,10 @@ public class ReservationRepository {
             Map<String, Object> reservation = new HashMap<>();
             reservation.put("trajetId", trajetId);
             reservation.put("passagerId", passagerId);
+            // Recopié du trajet, qui vient d'être lu dans cette même
+            // transaction : la valeur est donc forcément cohérente avec lui.
+            // La règle de création le vérifie de son côté.
+            reservation.put("conducteurId", trajet.getConducteurId());
             reservation.put("statut", Reservation.STATUT_CONFIRMEE);
             reservation.put("dateReservation", Timestamp.now());
             reservation.put("telephonePassager", telephone);

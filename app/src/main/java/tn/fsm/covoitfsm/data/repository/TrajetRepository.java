@@ -10,6 +10,7 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.WriteBatch;
 
 import java.util.Calendar;
@@ -21,6 +22,7 @@ import tn.fsm.covoitfsm.data.firestore.DocumentLiveData;
 import tn.fsm.covoitfsm.data.firestore.QueryLiveData;
 import tn.fsm.covoitfsm.data.firestore.Reponse;
 import tn.fsm.covoitfsm.data.model.ContactTrajet;
+import tn.fsm.covoitfsm.data.model.Reservation;
 import tn.fsm.covoitfsm.data.model.Trajet;
 
 /**
@@ -99,6 +101,87 @@ public class TrajetRepository {
         requete = requete.orderBy(CheminsFirestore.CHAMP_DATE_HEURE, Query.Direction.ASCENDING);
 
         return new QueryLiveData<>(requete, Trajet.class);
+    }
+
+    /**
+     * Les trajets publiés par un conducteur (F8), du plus récent au plus
+     * ancien.
+     *
+     * <p>Ni filtre de statut ni filtre de date, à l'inverse de
+     * {@link #rechercher}. C'est voulu : un conducteur doit retrouver ses
+     * trajets annulés et ses trajets passés — c'est son historique, pas une
+     * recherche. L'index {@code conducteurId + dateHeure DESC} le couvre.
+     */
+    public LiveData<Reponse<List<Trajet>>> observerMesTrajets(@NonNull String conducteurId) {
+        return new QueryLiveData<>(
+                db.collection(CheminsFirestore.TRAJETS)
+                        .whereEqualTo(CheminsFirestore.CHAMP_CONDUCTEUR_ID, conducteurId)
+                        .orderBy(CheminsFirestore.CHAMP_DATE_HEURE, Query.Direction.DESCENDING),
+                Trajet.class);
+    }
+
+    /**
+     * Annule un trajet et, en cascade, toutes ses réservations confirmées
+     * (F9).
+     *
+     * <p><b>Pourquoi un WriteBatch et pas une transaction.</b> Une transaction
+     * Firestore ne sait lire que des documents <b>désignés par référence</b> ;
+     * elle ne peut pas exécuter de requête. Or la liste des réservations à
+     * annuler n'est connaissable que par une requête. Une transaction ne peut
+     * donc pas exprimer cette opération du tout.
+     *
+     * <p>Un {@link WriteBatch} donne ce qui compte ici : l'atomicité des
+     * <b>écritures</b>. Le lot passe en entier ou pas du tout, donc il est
+     * impossible d'aboutir à un trajet annulé dont des passagers se croient
+     * encore attendus.
+     *
+     * <p><b>Ce qu'il ne donne pas</b>, et il faut le dire : la requête n'est
+     * pas dans le lot. Un passager qui réserve entre la requête et le commit
+     * garde une réservation confirmée sur un trajet annulé. Sans serveur, cette
+     * fenêtre ne peut pas être fermée — c'est la décision <b>D18</b>. Le
+     * remède est de relancer l'annulation, qui est idempotente.
+     *
+     * <p>La taille du lot n'est pas un souci : les règles plafonnent
+     * {@code placesTotal} à 6, donc au pire 7 écritures contre une limite de
+     * 500.
+     *
+     * <p>Le filtre {@code conducteurId} n'est pas une précaution redondante :
+     * sans lui, les règles refusent la requête. Voir
+     * {@link ReservationRepository#observerPassagers}.
+     */
+    public Task<Void> annulerTrajet(@NonNull String trajetId, @NonNull String conducteurId) {
+
+        DocumentReference refTrajet =
+                db.collection(CheminsFirestore.TRAJETS).document(trajetId);
+
+        Query confirmees = db.collection(CheminsFirestore.RESERVATIONS)
+                .whereEqualTo(CheminsFirestore.CHAMP_CONDUCTEUR_ID, conducteurId)
+                .whereEqualTo(CheminsFirestore.CHAMP_TRAJET_ID, trajetId)
+                .whereEqualTo(CheminsFirestore.CHAMP_STATUT, Reservation.STATUT_CONFIRMEE);
+
+        return confirmees.get().continueWithTask(lecture -> {
+            if (!lecture.isSuccessful()) {
+                return Tasks.forException(lecture.getException() == null
+                        ? new IllegalStateException("Lecture des reservations en echec")
+                        : lecture.getException());
+            }
+
+            WriteBatch lot = db.batch();
+            lot.update(refTrajet, CheminsFirestore.CHAMP_STATUT, Trajet.STATUT_ANNULE);
+
+            QuerySnapshot instantane = lecture.getResult();
+            if (instantane != null) {
+                for (DocumentSnapshot document : instantane.getDocuments()) {
+                    // La règle de la réservation vérifie avec getAfter() que le
+                    // trajet devient « annulé » DANS CE MÊME COMMIT. Retirer la
+                    // ligne ci-dessus du lot ferait donc échouer toutes
+                    // celles-ci, ce qui est exactement l'effet voulu.
+                    lot.update(document.getReference(),
+                            CheminsFirestore.CHAMP_STATUT, Reservation.STATUT_ANNULEE);
+                }
+            }
+            return lot.commit();
+        });
     }
 
     /** Un trajet précis, observé en temps réel (F5). */

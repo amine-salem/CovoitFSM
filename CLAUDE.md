@@ -57,9 +57,10 @@ servir, et viser qu'il comprenne, pas seulement que le code tourne.
 ## 3. Où on en est
 
 - `main` propre et poussée sur `github.com/amine-salem/CovoitFSM` (privé).
-- **Milestones 0 à 7 terminés**, 8 à 11 restants.
+- **Milestones 0 à 8 terminés**, 9 à 11 restants.
+- Les **8 Activities** du cahier des charges existent.
 - Compilation et tests : `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`
-  → **26 tests unitaires**.
+  → **28 tests unitaires**.
 - Projet Firebase `covoitfsm`, Firestore en **europe-west8 (Milan)**, règles en
   mode production.
 - Règles et index se déploient **depuis le dépôt** :
@@ -105,6 +106,18 @@ Toutes dans `DECISIONS.md`. Celles qui portent le reste :
   du trajet très strictes.
 - **D16 / D17 — les règles se testent sur l'émulateur local**, et les deux
   défauts qu'il a révélés.
+- **D19 — les règles ne sont pas des filtres.** Sur une requête, Firestore
+  évalue la règle contre les **contraintes de la requête**, pas contre les
+  documents : `resource.data` ne contient que les champs filtrés, et lire un
+  autre champ **fait échouer** la règle. Donc `get(champ, '')` dans les règles,
+  et **toute requête filtre sur le champ qui l'autorise**. À ne jamais
+  « simplifier » en retirant un filtre qui a l'air redondant.
+- **D18 — la cascade d'annulation a des limites, assumées.** Les règles ne
+  savent pas énumérer une collection, donc elles ne peuvent pas exiger la
+  cascade ; et la requête qui liste les réservations est hors du `WriteBatch`.
+  Une transaction serait impossible : elle ne lit que des références.
+- **D20 — le trajet d'une réservation est écouté, pas recopié**, à l'inverse de
+  `conducteurId` : ce qui change ne se duplique pas.
 
 ## 6. Pièges de l'environnement (ceux qui ont coûté cher)
 
@@ -132,6 +145,10 @@ Toutes dans `DECISIONS.md`. Celles qui portent le reste :
   l'émulateur donne **la ligne et la cause**. C'est ainsi que les défauts de
   D17 ont été trouvés, après que quatre hypothèses plausibles eurent été
   éliminées en vain.
+- **Un refus de requête ne se diagnostique pas comme un refus de lecture.** Si
+  la lecture d'un document passe mais que la requête qui le renvoie échoue,
+  c'est D19 : chercher un champ lu par la règle mais non filtré par la requête.
+  L'émulateur le nomme (`Property X is undefined on object. for 'list'`).
 - **Interface** : `adb shell uiautomator dump /sdcard/ui.xml` pour obtenir les
   positions exactes. Ne jamais deviner des coordonnées sur une capture.
 - Les listes déroulantes de `Spinner` **ignorent les taps scriptés**. Utiliser
@@ -143,8 +160,15 @@ Toutes dans `DECISIONS.md`. Celles qui portent le reste :
   tant que l'écran est arrêté. Un émulateur en veille ressemble alors à un
   callback qui ne part jamais.
 
-**Leçon transversale** : quatre harnais de test ont déformé silencieusement
-leurs entrées dans ce projet. Vérifier l'outil avant d'accuser le code.
+- **Le pluriel suit la langue de l'APPAREIL, pas celle des chaînes.** L'émulateur
+  est en `en-US`, donc zéro prend la forme `other` et une interface française
+  affiche « 0 passagers ». Ne pas conclure à un défaut de ressource.
+
+**Leçon transversale** : **cinq** harnais de test ont déformé silencieusement
+leurs entrées dans ce projet — le dernier en date annonçait « surréservation
+possible » alors que son propre premier commit avait été refusé. Vérifier
+l'outil avant d'accuser le code, et faire dire au harnais *laquelle* des deux
+choses a échoué.
 
 ## 8. Données de test dans Firebase
 
@@ -152,14 +176,27 @@ leurs entrées dans ce projet. Vérifier l'outil avant d'accuser le code.
   personnel `aminesalem223@gmail.com` (profil « saif »).
   **Les mots de passe ne sont pas notés ici** — les réinitialiser depuis la
   console Firebase si besoin.
-- Trajets : `test-ok-1` (Monastir → Sfax, janvier 2027) et `test-resa-1`
-  (Monastir → Tunis, février 2027, 2 places, conduit par `conducteur.test`).
+- Trajets : `test-ok-1` (Monastir → Sfax, janvier 2027, conduit par le compte
+  personnel), `test-resa-1` (Monastir → Tunis, février 2027, 2 places, conduit
+  par `conducteur.test`), et un **Monastir → Béja du 7 décembre 2026, déjà
+  `annulé`** — publié puis annulé pour vérifier F9. Il est invisible dans la
+  recherche et sert d'exemple d'état « Annulé » dans « Mes trajets ». Les règles
+  interdisent la suppression, donc il reste.
+- Aucune réservation **`confirmée`** en production : les deux trajets actifs
+  affichent toutes leurs places. La seule réservation existante est celle de M7,
+  `annulée`, et elle n'a pas de `conducteurId` — sans conséquence, puisque la
+  liste des passagers filtre sur `statut == confirmée`.
 
 ## 9. Reste ouvert
 
 - **Test sur appareil réel** — exigé par le cahier des charges, reporté deux
   fois. Créneau logique : avec les tests multi-utilisateurs du Milestone 10,
   qui demandent de toute façon deux appareils.
+- **La cascade d'annulation avec au moins un passager n'a pas été vérifiée dans
+  l'application.** Les règles le sont (un cas avec une vraie réservation
+  confirmée), mais le chemin `WriteBatch` du code n'a été exercé qu'avec zéro
+  passager : il faut deux comptes connectés, et les mots de passe des comptes de
+  test ne sont pas notés. C'est l'objet du Milestone 10.
 - Icône de lancement par défaut (Milestone 11).
 - Le téléphone du profil « saif » n'a pas été revérifié après une fausse alerte
   de suppression (rien n'avait été perdu).
@@ -167,35 +204,32 @@ leurs entrées dans ce projet. Vérifier l'outil avant d'accuser le code.
 
 ## 10. Prochaine étape
 
-**Milestone 8** — « Mes trajets » et « Mes réservations », liste des passagers,
-annulation d'un trajet par le conducteur. L'annulation est une **cascade
-atomique** (D9) : le trajet passe à `annulé` et toutes ses réservations
-confirmées à `annulée`, dans un seul `WriteBatch`. L'index
-`conducteurId + dateHeure DESC` est déjà déclaré dans
-`firestore.indexes.json`.
+**Milestone 9** — contact et composeur téléphonique (**F10**). Désormais
+débloqué : une réservation confirmée peut exister, donc le `exists()` des
+règles a quelque chose à trouver.
 
-Conception déjà arrêtée pour ce milestone, à reprendre telle quelle :
+Ce qui est déjà en place et ne doit pas être refait :
 
-- **Ajouter `conducteurId` au document de réservation**, recopié depuis le
-  trajet à la création et validé par la règle
-  (`request.resource.data.conducteurId == trajetAvant().conducteurId`).
-  Raison : le conducteur liste ses passagers avec `where trajetId == X`, et
-  sans ce champ la règle de lecture devrait faire un `get()` sur le trajet
-  pour **chaque** document renvoyé — coûteux, et limité par le quota d'accès
-  documentaire des règles. Même motif que `ContactTrajet.conducteurId` (M5).
-  Les documents existants n'ont pas ce champ : lire avec
-  `resource.data.get('conducteurId', '')` pour ne pas les casser.
-- **Règles à étendre** : `trajets` update autorise aussi le conducteur à
-  passer `statut` de `actif` à `annulé` (et rien d'autre) ; `reservations`
-  update autorise le conducteur à passer une réservation à `annulée`
-  **uniquement si** le trajet devient `annulé` dans le même commit
-  (`getAfter`), pour qu'il ne puisse pas éjecter un passager isolément.
-- **Index à déclarer** : `reservations` sur `passagerId + dateReservation DESC`
-  (« Mes réservations ») et sur `trajetId + statut` (liste des passagers).
-- Écrire et vérifier les règles sur l'émulateur **avant** le code d'écran,
-  comme aux Milestones 5 et 7 : la boucle de retour est en secondes.
+- La règle de lecture de `trajets/{id}/prive/contact` autorise déjà le
+  conducteur **et** tout passager ayant une réservation sur ce trajet (D7, D8).
+  Elle est écrite et déployée depuis le Milestone 5.
+- Le numéro du **passager** est déjà affiché au conducteur, dans la liste des
+  passagers de l'écran de détail — il vient du document de réservation.
+- Il reste donc le sens inverse : afficher au **passager** le numéro du
+  conducteur une fois sa réservation confirmée, et ouvrir le composeur avec
+  `Intent.ACTION_DIAL`.
 
-Ensuite : **M9** contact et composeur téléphonique — désormais débloqué,
-puisqu'une réservation confirmée existe pour que le `exists()` des règles ait
-quelque chose à trouver ; **M10** relecture des règles et tests
-multi-utilisateurs ; **M11** finalisation du MVP.
+Points d'attention pour M9 :
+
+- `ACTION_DIAL` **ouvre** le composeur sans appeler, et ne demande aucune
+  permission. `ACTION_CALL` appelle directement et exige `CALL_PHONE` : ne pas
+  le prendre, le cahier des charges ne le demande pas.
+- `TrajetDetailActivity` masque `texteTelephone` dès qu'une réservation existe
+  (`majAction()`), avec un commentaire disant que l'affichage arrive à M9.
+  C'est là qu'il faut brancher la lecture du contact.
+- Un émulateur Android n'a pas d'application téléphone complète : vérifier que
+  l'intent part (`adb logcat` ou le composeur système), pas qu'un appel aboutit.
+
+Ensuite : **M10** relecture des règles, tests multi-utilisateurs et test sur
+appareil réel ; **M11** finalisation du MVP, icône de lancement, documentation,
+soutenance.

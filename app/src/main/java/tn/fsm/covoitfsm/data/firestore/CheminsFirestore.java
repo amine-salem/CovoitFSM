@@ -35,6 +35,7 @@ public final class CheminsFirestore {
     public static final String CHAMP_STATUT = "statut";
     public static final String CHAMP_PASSAGER_ID = "passagerId";
     public static final String CHAMP_TRAJET_ID = "trajetId";
+    public static final String CHAMP_DATE_RESERVATION = "dateReservation";
 
     private CheminsFirestore() {
         // Classe utilitaire : jamais instanciée.
