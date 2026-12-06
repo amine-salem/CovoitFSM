@@ -6,6 +6,27 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 10 — terminé le 2026-12-06, hors test sur appareil réel.**
+
+La relecture des règles a trouvé un **trou de sécurité** : n'importe quel
+étudiant connecté pouvait écraser le téléphone de n'importe quel trajet par le
+sien (**D22**). Corrigé et prouvé sur l'émulateur — **mais le déploiement
+n'est pas fait** : la production tourne encore avec la règle perméable.
+
+La cascade d'annulation **avec un passager** est enfin vérifiée dans
+l'application, et **D21 est prouvée en production**. Le temps réel de F6 a été
+observé sur un seul appareil, grâce à un second client qui est un script
+authentifié.
+
+**À faire pour clore** : `firebase deploy --only firestore:rules`.
+**Toujours ouvert** : le test sur appareil réel, exigé par le cahier des
+charges.
+
+**Prochain : Milestone 11 — finalisation du MVP, icône, documentation,
+soutenance.**
+
+---
+
 **Milestone 9 — terminé le 2026-12-06.**
 
 Le passager voit le numéro du conducteur une fois sa réservation confirmée, et
@@ -144,7 +165,7 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 7 | Réservations : transaction, temps réel, annulation | **terminé** |
 | 8 | Mes trajets / mes réservations, passagers, annulation conducteur | **terminé** |
 | 9 | Contact : récupération autorisée du numéro, composeur | **terminé** |
-| 10 | Security rules et tests multi-utilisateurs | à faire |
+| 10 | Security rules et tests multi-utilisateurs | **terminé** (hors appareil réel) |
 | 11 | Finalisation MVP, icône, documentation, soutenance | à faire |
 
 Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
@@ -152,6 +173,112 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 10 — 2026-12-06
+
+**Relecture des règles et tests multi-utilisateurs.** Milestone sans
+fonctionnalité : il ne produit pas du code, il produit de la **confiance**, et
+la trace de ce qui n'en mérite pas.
+
+Deux contraintes de la machine ont décidé de la méthode : un seul AVD, et une
+session connectée (profil « amine ») dont le mot de passe n'est pas noté. D'où
+le dispositif : **l'écran joue un utilisateur, un script authentifié joue
+l'autre** (`tests/production/`). Le script n'a aucun privilège : pas de compte
+de service, pas de SDK admin, les mêmes règles que l'application.
+
+#### Le trou trouvé à la relecture (D22)
+
+Personne n'avait jamais regardé **qui peut ÉCRIRE** le téléphone du
+conducteur. M9 avait traité qui peut le lire. La règle d'écriture demandait
+seulement que l'auteur se déclare lui-même `conducteurId` — jamais qu'il soit
+le conducteur de ce trajet-là. **N'importe quel étudiant connecté pouvait
+écraser le numéro de n'importe quel trajet par le sien, et un passager
+l'aurait appelé.**
+
+Le test a été écrit avant la correction, et il a bien rendu **200** : le trou
+était réel, pas théorique. La correction est un `getAfter()` sur le trajet
+parent (D22) — `get()` aurait cassé la publication, qui écrit le trajet et son
+contact dans le même lot.
+
+C'est la **troisième** fois que la relecture trouve ce qu'aucun test ne
+cherchait (D17, D21, D22). Aucune n'a été trouvée par un test qui échouait.
+
+Au passage, le harnais de ce nouveau test a d'abord menti : il comparait le
+tuple `(code, corps)` au code attendu, donc **tout** était « échec », y
+compris ce qui marchait. Sixième harnais de ce projet à déformer ses propres
+entrées. D'où la fonction nommée `code_de()` plutôt qu'un `[0]` dispersé.
+
+#### Scénario A — la cascade avec un passager, enfin vérifiée
+
+Le `WriteBatch` de D9 n'avait jamais tourné avec une réservation à annuler.
+« amine » publie un trajet (Monastir → Gafsa, 2 places), le script réserve, et
+**l'écran du conducteur reste ouvert**.
+
+| Vérification | Résultat |
+|---|---|
+| publication depuis l'application (F3) | trajet visible dans la recherche |
+| « 2 places restantes sur 2 » → « 1 place restante sur 2 », **sans toucher à l'écran** | F6 temps réel, observé |
+| la liste des passagers apparaît : « Passager M10 — 22000002 » | F8, et le numéro est bien celui du passager |
+| annulation du trajet → « Annulé », bouton disparu, liste vide | l'écran se repeint seul |
+| la réservation du passager est passée `annulée` | **cascade vérifiée** |
+| le trajet annulé disparaît de la recherche | filtre `statut == actif` |
+
+La liste des passagers qui se vide **est** la cascade vue de l'écran : elle
+filtre sur `statut == confirmée`.
+
+#### Scénario B — le téléphone, en production
+
+Le script publie un trajet jetable avec un numéro reconnaissable
+(`21000001`), et « amine » joue le passager à l'écran.
+
+| Vérification | Résultat |
+|---|---|
+| avant réservation : phrase masquée, `clickable=false` | conforme |
+| le nom du conducteur, lu d'un profil écrit par le script | « Conducteur M10 » |
+| après réservation : « Téléphone du conducteur : **21000001** » | le bon numéro, pas « un » numéro |
+| après annulation : phrase masquée de nouveau, non cliquable | conforme |
+
+Puis la preuve que M9 avait laissée ouverte, côté règles **de production**
+(`scenario_contact.py prouver`, 6 cas sur 6) : lecture du contact **403** avant
+de réserver, **200** avec une réservation confirmée et le bon numéro, **403**
+de nouveau après annulation. **D21 n'est plus seulement vraie sur
+l'émulateur.**
+
+#### Ce que le temps réel laisse dans le logcat
+
+L'annulation d'une réservation laisse **un** `PERMISSION_DENIED` dans le
+logcat, et c'est attendu : la règle retire l'accès au contact dès que le statut
+passe à `annulée`, alors que l'écouteur Firestore est encore en place
+l'instant d'après. L'écran, lui, fait ce qu'il faut — il remet la phrase
+masquée.
+
+Le commentaire écrit au M9 affirmait qu'un tel refus « signifie que la règle et
+l'écran ne sont plus d'accord ». C'était faux, et l'expérience l'a montré : le
+message a été réécrit pour dire la vérité. La trace reste — un refus
+**durable**, lui, serait un vrai désaccord.
+
+#### Règles : 41 cas sur l'émulateur
+
+`suite_regles` 9/9, `annulation_conducteur` 20/20, `contact_telephone` 7/7,
+`contact_ecriture` 5/5, plus `course_derniere_place` (pas de surréservation).
+Les quatre suites préexistantes restent vertes **après** la correction D22 —
+vérifié, parce qu'une règle touchée qui « n'a rien à voir » est exactement le
+genre d'hypothèse qui coûte cher.
+
+#### Ce qui n'est PAS prouvé
+
+- **Le déploiement de D22 n'a pas eu lieu.** La production tourne encore avec
+  la règle perméable : le trou est colmaté dans le dépôt, pas chez Google.
+  `firebase deploy --only firestore:rules` reste à lancer.
+- **Le test sur appareil réel**, exigé par le cahier des charges, reste à
+  faire. Il a été explicitement écarté de ce milestone.
+- La cascade n'a été vérifiée qu'avec **un** passager. Rien ne distingue un
+  passager de trois dans le code, mais ce n'est pas la même phrase que
+  « vérifié ».
+- Les trajets A et B restent en base, annulés : les règles interdisent de les
+  supprimer.
+
+---
 
 ### Milestone 9 — 2026-12-06
 
@@ -856,6 +983,7 @@ minimum ni de `minSdk` minimum pour AGP 9.x.
 
 ## Ce qui reste à vérifier
 
+- **Déployer les règles** : la correction D22 n'est pas en production.
 - Lancement sur un **appareil réel** (le cahier des charges l'exige) — seul
   l'émulateur a été utilisé pour l'instant.
 - Alignement du JDK entre Studio et le terminal, pour éviter « ça compile dans

@@ -6,10 +6,11 @@ Il **indexe** : le détail vit dans les documents cités, pas ici.
 | Document | Contenu |
 |---|---|
 | `ARCHITECTURE.md` | couches, modèle de données, transaction de réservation, temps réel, sécurité, versions |
-| `DECISIONS.md` | **D1 à D21**, chacune avec options, raisonnement et compromis |
+| `DECISIONS.md` | **D1 à D22**, chacune avec options, raisonnement et compromis |
 | `PROGRESS.md` | tableau des milestones + journal daté, pannes comprises |
 | `GIT_WORKFLOW.md` | branches, conventions de commit, commandes |
-| `tests/regles/README.md` | lancer la suite de tests des règles sur l'émulateur |
+| `tests/regles/README.md` | lancer les suites de règles sur l'émulateur |
+| `tests/production/README.md` | le second client authentifié, pour les tests à deux utilisateurs |
 
 ---
 
@@ -57,7 +58,9 @@ servir, et viser qu'il comprenne, pas seulement que le code tourne.
 ## 3. Où on en est
 
 - `main` propre et poussée sur `github.com/amine-salem/CovoitFSM` (privé).
-- **Milestones 0 à 9 terminés**, 10 et 11 restants.
+- **Milestones 0 à 10 terminés** (M10 hors test sur appareil réel), 11 restant.
+- ⚠️ **Les règles du dépôt sont EN AVANCE sur la production** : la correction
+  **D22** n'est pas déployée. `firebase deploy --only firestore:rules`.
 - Les **8 Activities** du cahier des charges existent.
 - Compilation et tests : `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`
   → **32 tests unitaires**.
@@ -121,6 +124,11 @@ Toutes dans `DECISIONS.md`. Celles qui portent le reste :
 - **D21 — le numéro du conducteur exige une réservation `confirmée`**, pas un
   simple `exists()` : annuler ne supprime pas la réservation (D8), donc
   l'ancienne règle laissait lire le numéro après annulation.
+- **D22 — le contact d'un trajet doit appartenir à ce trajet.** La règle
+  d'écriture ne demandait que « je me déclare conducteurId » : tout étudiant
+  connecté pouvait écraser le téléphone de n'importe quel trajet. Corrigé par
+  un `getAfter()` sur le trajet parent — `get()` casserait la publication, qui
+  écrit les deux documents dans un seul lot.
 
 ## 6. Pièges de l'environnement (ceux qui ont coûté cher)
 
@@ -152,11 +160,25 @@ Toutes dans `DECISIONS.md`. Celles qui portent le reste :
   la lecture d'un document passe mais que la requête qui le renvoie échoue,
   c'est D19 : chercher un champ lu par la règle mais non filtré par la requête.
   L'émulateur le nomme (`Property X is undefined on object. for 'list'`).
+- **Deux utilisateurs avec un seul émulateur** : `tests/production/` — l'écran
+  joue un utilisateur, un **script authentifié** joue l'autre (Auth REST +
+  Firestore REST, aucun privilège particulier). C'est aussi la seule façon de
+  **voir** le temps réel de F6 sur un appareil unique : l'écriture arrive
+  d'ailleurs pendant que l'écran reste ouvert.
+- `uiautomator dump` donne aussi `clickable`, donc la non-cliquabilité d'une
+  vue se **vérifie** au lieu de se supposer.
 - **Interface** : `adb shell uiautomator dump /sdcard/ui.xml` pour obtenir les
   positions exactes. Ne jamais deviner des coordonnées sur une capture.
 - Les listes déroulantes de `Spinner` **ignorent les taps scriptés**. Utiliser
   le pavé directionnel : tap sur le spinner, puis `KEYCODE_DPAD_DOWN` × n, puis
-  `KEYCODE_ENTER`.
+  `KEYCODE_ENTER`. Et **plusieurs `KEYCODE_DPAD_DOWN` dans une seule commande
+  `adb` se perdent en route** (huit demandés, six reçus) : vérifier la valeur
+  choisie au lieu de compter sur le nombre de touches.
+- **Annuler une réservation laisse un `PERMISSION_DENIED` dans le logcat**, et
+  c'est normal : la règle retire l'accès au contact (D21) dès que le statut
+  passe à `annulée`, alors que l'écouteur Firestore est encore en place
+  l'instant d'après. Un refus **durable** serait, lui, un vrai désaccord entre
+  la règle et l'écran.
 - `adb shell am force-stop` avant de relancer, sinon `onCreate()` n'est pas
   rejoué et on teste l'ancien état.
 - `addOnFailureListener(this, …)` est lié à l'Activity : il ne délivre rien
@@ -175,10 +197,15 @@ choses a échoué.
 
 ## 8. Données de test dans Firebase
 
-- Comptes : `etudiant.test@fsm.tn`, `conducteur.test@fsm.tn`, et le compte
-  personnel `aminesalem223@gmail.com` (profil « saif »).
-  **Les mots de passe ne sont pas notés ici** — les réinitialiser depuis la
-  console Firebase si besoin.
+- Comptes : `m10.conducteur@fsm.tn` et `m10.passager@fsm.tn`, créés au
+  Milestone 10, **mots de passe dans `tests/comptes.local.md`** (ignoré par
+  Git). Ce sont les seuls dont on puisse se reconnecter à volonté ; leurs
+  téléphones, `21000001` et `22000002`, sont volontairement reconnaissables.
+- Les anciens : `etudiant.test@fsm.tn`, `conducteur.test@fsm.tn`, et le compte
+  dont le profil s'appelle « amine » (téléphone 92336348), qui est la session
+  connectée sur l'émulateur. **Leurs mots de passe ne sont pas notés** — donc
+  **ne pas se déconnecter de « amine »** sans l'avoir réinitialisé depuis la
+  console.
 - Trajets : `test-ok-1` (Monastir → Sfax, janvier 2027, conduit par le compte
   personnel), `test-resa-1` (Monastir → Tunis, février 2027, 2 places, conduit
   par `conducteur.test`), et un **Monastir → Béja du 7 décembre 2026, déjà
@@ -194,19 +221,24 @@ choses a échoué.
   profil « Mohamed Amine Salem », 4 places) : c'est lui qui sert d'exemple de
   trajet non réservé. L'ancien Béja annulé reste en base, invisible à la
   recherche.
+- Les deux trajets du Milestone 10, reconnaissables à leur point de rencontre,
+  sont **jetables et déjà consommés** : « Portail M10 A » (Monastir → Gafsa,
+  annulé avec sa cascade) et « Portail M10 B » (Monastir → Sousse, actif, avec
+  deux réservations annulées). Les règles interdisent de les supprimer. Pour un
+  nouvel essai, republier — une réservation annulée ne redevient jamais
+  confirmée (D8).
 - L'autre réservation, celle de M7, est `annulée` et n'a pas de `conducteurId`
   — sans conséquence : la liste des passagers filtre sur `statut == confirmée`.
 
 ## 9. Reste ouvert
 
-- **Test sur appareil réel** — exigé par le cahier des charges, reporté deux
-  fois. Créneau logique : avec les tests multi-utilisateurs du Milestone 10,
-  qui demandent de toute façon deux appareils.
-- **La cascade d'annulation avec au moins un passager n'a pas été vérifiée dans
-  l'application.** Les règles le sont (un cas avec une vraie réservation
-  confirmée), mais le chemin `WriteBatch` du code n'a été exercé qu'avec zéro
-  passager : il faut deux comptes connectés, et les mots de passe des comptes de
-  test ne sont pas notés. C'est l'objet du Milestone 10.
+- ⚠️ **La correction D22 n'est pas déployée.** Le trou est colmaté dans le
+  dépôt, pas chez Google : `firebase deploy --only firestore:rules`.
+- **Test sur appareil réel** — exigé par le cahier des charges, reporté trois
+  fois, et écarté explicitement du Milestone 10. À faire au Milestone 11.
+- La cascade n'a été vérifiée qu'avec **un** passager (M10). Rien ne distingue
+  un passager de trois dans le code, mais ce n'est pas la même phrase que
+  « vérifié ».
 - Icône de lancement par défaut (Milestone 11).
 - Le téléphone du profil « saif » n'a pas été revérifié après une fausse alerte
   de suppression (rien n'avait été perdu).
@@ -214,22 +246,23 @@ choses a échoué.
 
 ## 10. Prochaine étape
 
-**Milestone 10** — relecture des règles, tests multi-utilisateurs, et le
-**test sur appareil réel** que le cahier des charges exige et qui a déjà été
-reporté deux fois. Les deux demandent de toute façon deux appareils ou deux
-comptes connectés, donc ils se font ensemble.
+**D'abord, en une commande** : déployer les règles. La correction **D22** ferme
+un trou par lequel n'importe quel étudiant connecté peut écraser le téléphone
+de n'importe quel trajet, et elle n'est pas en production.
 
-À reprendre là :
+```
+firebase deploy --only firestore:rules
+```
 
-- **La cascade d'annulation avec au moins un passager** n'a jamais été exercée
-  dans l'application (seulement à zéro passager, et dans les règles). Il faut
-  deux comptes connectés, et les mots de passe des comptes de test ne sont pas
-  notés : les réinitialiser depuis la console.
-- **Le cas « contact après annulation »** n'a pas été rejoué en production
-  exprès : annuler la seule réservation confirmée serait irréversible (§8).
-  Avec un deuxième compte, il devient rejouable sans rien détruire.
-- Relire les règles en entier d'un œil neuf : D17 et D21 ont toutes deux été
-  trouvées à la relecture, pas par un test qui échouait.
+Puis **Milestone 11** — finalisation du MVP :
 
-Ensuite : **M11** finalisation du MVP, icône de lancement, documentation,
-soutenance.
+- **Le test sur appareil réel**, exigé par le cahier des charges et reporté
+  trois fois. Il ne reste que ce milestone pour le faire.
+- Icône de lancement (l'icône système par défaut est encore en place).
+- Relecture de la documentation pour la soutenance : `ARCHITECTURE.md` décrit
+  l'état du M4, il a pris du retard sur les écrans ajoutés depuis.
+- Vérifier le téléphone du profil « amine », jamais revérifié après une
+  fausse alerte de suppression.
+
+Les fonctionnalités optionnelles **O1 à O6** ne commencent qu'après, et
+seulement si le MVP est livré.
