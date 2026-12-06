@@ -63,6 +63,29 @@
     <string name="detail_votre_trajet">Vous êtes le conducteur de ce trajet</string>
     <string name="detail_complet">Ce trajet est complet</string>
 
+    <!-- Mes trajets / mes réservations (F8) -->
+    <string name="action_mes_trajets">Mes trajets</string>
+    <string name="action_mes_reservations">Mes réservations</string>
+    <string name="titre_mes_trajets">Mes trajets</string>
+    <string name="titre_mes_reservations">Mes réservations</string>
+    <string name="trajet_statut_annule">Annulé</string>
+    <string name="trajet_statut_passe">Trajet passé</string>
+    <string name="reservation_statut_confirmee">Réservation confirmée</string>
+    <string name="reservation_statut_annulee">Réservation annulée</string>
+    <string name="reservation_date">Réservé le %1$s</string>
+    <string name="reservation_trajet_inconnu">Trajet introuvable</string>
+
+    <!-- Passagers et annulation par le conducteur (F9) -->
+    <string name="detail_passagers_titre">Passagers</string>
+    <string name="detail_aucun_passager">Aucun passager pour le moment</string>
+    <string name="passager_ligne">%1$s — %2$s</string>
+    <string name="action_annuler_trajet">Annuler ce trajet</string>
+    <string name="dialogue_annuler_titre">Annuler ce trajet ?</string>
+    <string name="dialogue_annuler_message">Les réservations confirmées seront annulées en même temps. Cette action est définitive : un trajet annulé ne peut pas être réactivé.</string>
+    <string name="dialogue_annuler_confirmer">Annuler le trajet</string>
+    <string name="dialogue_annuler_retour">Revenir</string>
+    <string name="trajet_annule_ok">Trajet annulé</string>
+
     <!-- Divers -->
     <string name="chargement">Chargement…</string>
 </resources>

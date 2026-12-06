@@ -28,4 +28,18 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp" />
 
+    <!--
+        Statut du trajet. Invisible par défaut, et c'est le cas normal : la
+        recherche ne renvoie que des trajets actifs et à venir. Cette ligne ne
+        sert qu'à « Mes trajets », qui montre aussi l'historique du conducteur.
+        Même mise en page réutilisée, donc, sans écran ni adaptateur en double.
+    -->
+    <TextView
+        android:id="@+id/texteStatut"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
 </LinearLayout>

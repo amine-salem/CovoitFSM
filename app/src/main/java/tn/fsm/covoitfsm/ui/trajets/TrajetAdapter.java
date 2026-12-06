@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -77,12 +78,14 @@ public class TrajetAdapter extends RecyclerView.Adapter<TrajetAdapter.Vue> {
         private final TextView texteTrajet;
         private final TextView texteDate;
         private final TextView textePlacesPrix;
+        private final TextView texteStatut;
 
         Vue(@NonNull View itemView) {
             super(itemView);
             texteTrajet = itemView.findViewById(R.id.texteTrajet);
             texteDate = itemView.findViewById(R.id.texteDate);
             textePlacesPrix = itemView.findViewById(R.id.textePlacesPrix);
+            texteStatut = itemView.findViewById(R.id.texteStatut);
         }
 
         void lier(Trajet trajet, SimpleDateFormat formatDate, SurClic surClic) {
@@ -98,7 +101,32 @@ public class TrajetAdapter extends RecyclerView.Adapter<TrajetAdapter.Vue> {
                     trajet.getPlacesRestantes(),
                     trajet.getPrixParPlace()));
 
+            afficherStatut(trajet);
+
             itemView.setOnClickListener(v -> surClic.surTrajet(trajet));
+        }
+
+        /**
+         * Montre « Annulé » ou « Trajet passé », et rien dans le cas normal.
+         *
+         * <p>Les deux branches sont renseignées explicitement, y compris celle
+         * qui cache la vue. Un {@code RecyclerView} RECYCLE ses vues : un
+         * {@code setVisibility(GONE)} oublié laisserait le trajet suivant
+         * porter le statut du précédent. C'est le piège classique de
+         * {@code onBindViewHolder}, et il ne se voit qu'au défilement.
+         */
+        private void afficherStatut(Trajet trajet) {
+            if (trajet.estAnnule()) {
+                texteStatut.setText(R.string.trajet_statut_annule);
+                texteStatut.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (trajet.estTermine(new Date())) {
+                texteStatut.setText(R.string.trajet_statut_passe);
+                texteStatut.setVisibility(View.VISIBLE);
+                return;
+            }
+            texteStatut.setVisibility(View.GONE);
         }
     }
 }

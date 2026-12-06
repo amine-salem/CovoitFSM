@@ -45,6 +45,19 @@
             android:name=".ui.trajets.TrajetDetailActivity"
             android:exported="false" />
 
+        <!-- parentActivityName donne la fleche « remonter » dans la barre
+             d'outils et definit la pile de retour quand l'ecran est atteint
+             autrement que par un simple startActivity. -->
+        <activity
+            android:name=".ui.trajets.MesTrajetsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ui.reservations.MesReservationsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
     </application>
 
 </manifest>

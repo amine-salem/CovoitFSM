@@ -32,6 +32,8 @@ import tn.fsm.covoitfsm.ui.auth.AuthViewModel;
 import tn.fsm.covoitfsm.ui.auth.LoginActivity;
 import tn.fsm.covoitfsm.ui.common.Resource;
 import tn.fsm.covoitfsm.ui.profil.ProfilActivity;
+import tn.fsm.covoitfsm.ui.reservations.MesReservationsActivity;
+import tn.fsm.covoitfsm.ui.trajets.MesTrajetsActivity;
 import tn.fsm.covoitfsm.ui.trajets.PublierTrajetActivity;
 import tn.fsm.covoitfsm.ui.trajets.RechercheViewModel;
 import tn.fsm.covoitfsm.ui.trajets.TrajetAdapter;
@@ -208,6 +210,14 @@ public class MainActivity extends AppCompatActivity {
         int id = item.getItemId();
         if (id == R.id.menuPublier) {
             startActivity(new Intent(this, PublierTrajetActivity.class));
+            return true;
+        }
+        if (id == R.id.menuMesTrajets) {
+            startActivity(new Intent(this, MesTrajetsActivity.class));
+            return true;
+        }
+        if (id == R.id.menuMesReservations) {
+            startActivity(new Intent(this, MesReservationsActivity.class));
             return true;
         }
         if (id == R.id.menuProfil) {

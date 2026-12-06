@@ -51,6 +51,7 @@
     <!-- États d\'écran -->
     <string name="etat_chargement">Chargement…</string>
     <string name="etat_aucun_trajet">Aucun trajet ne correspond à votre recherche</string>
+    <string name="etat_aucun_trajet_publie">Aucun trajet publié pour le moment</string>
     <string name="etat_aucune_reservation">Vous n\'avez aucune réservation</string>
 
 </resources>
