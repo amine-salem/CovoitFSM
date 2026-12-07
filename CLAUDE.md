@@ -5,8 +5,8 @@ Il **indexe** : le détail vit dans les documents cités, pas ici.
 
 | Document | Contenu |
 |---|---|
-| `COMPRENDRE.md` | **le projet expliqué pour la soutenance** : couches, parcours d'une réservation, modèle de données, les deux points non négociables, limites assumées, questions probables |
-| `SOUTENANCE.md` | la logistique de la démonstration : script clic par clic, comptes, interdits, plan B |
+| `COMPRENDRE.md` | **le projet expliqué pour la soutenance** : couches, parcours d'une réservation, modèle de données, les deux points non négociables, limites assumées, questions probables. **En anglais** : ce document est pour l'auteur, pas pour le correcteur (voir §2) |
+| `SOUTENANCE.md` | la logistique de la démonstration : script clic par clic, comptes, interdits, plan B. **En anglais**, avec les phrases à dire conservées en français |
 | `ARCHITECTURE.md` | couches, modèle de données, transaction de réservation, temps réel, sécurité, versions (⚠️ décrit l'état du M4) |
 | `DECISIONS.md` | **D1 à D22**, chacune avec options, raisonnement et compromis |
 | `PROGRESS.md` | tableau des milestones + journal daté, pannes comprises |
@@ -45,6 +45,13 @@ Un milestone à la fois. Pour chacun : annoncer l'objectif → expliquer la
 conception **avant** de toucher aux fichiers → implémenter → expliquer le
 raisonnement d'ingénierie → donner les commandes exactes de vérification →
 point Git.
+
+**Langue : elle suit le PUBLIC, pas le type de fichier.** L'utilisateur a dit le
+2026-12-07 qu'il ne comprend pas bien le français. Donc ce qui est écrit **pour
+lui** est en anglais (`COMPRENDRE.md`, `SOUTENANCE.md`, la conversation), et ce
+qu'un **correcteur, un jury ou un utilisateur** voit reste en français : ce
+fichier, `PROGRESS.md`, `DECISIONS.md`, les commentaires du code, l'interface de
+l'application et les slides — le module note le français.
 
 - Petits commits, préfixes conventionnels (`feat`, `fix`, `docs`, `chore`,
   `refactor`, `test`).

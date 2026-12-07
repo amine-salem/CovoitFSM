@@ -1,264 +1,270 @@
-# Comprendre CovoitFSM
+# Understanding CovoitFSM
 
-**À lire d'un bout à l'autre une fois (vingt minutes), à relire en cinq avant
-la soutenance.** Ce document n'est pas projeté : il sert à **répondre aux
-questions**. Les slides racontent, celui-ci explique.
+**Read this once end to end (twenty minutes), then re-read it in five before the
+defense.** It is not projected: it is what you use to **answer questions**. The
+slides tell the story; this explains it.
 
-Il remplace `ARCHITECTURE.md` pour cet usage — `ARCHITECTURE.md` décrit l'état
-du Milestone 4 et a pris du retard.
+Written in English because it is for **you**. The sentences you will actually
+**say out loud** are given in French, in quotes, because the jury is French.
 
----
-
-## 1. Ce que fait l'application, en une phrase
-
-Un étudiant de la FSM publie un trajet qu'il va faire en voiture ; d'autres
-étudiants le cherchent, réservent une place, et les deux parties obtiennent le
-numéro de téléphone de l'autre — **mais seulement après la réservation**.
-
-Tout tient dans **trois collections Firestore** et **huit écrans**. Il n'y a
-**aucun serveur** : l'application parle directement à Firebase, et c'est
-Firebase qui décide ce qui est permis.
+It replaces `ARCHITECTURE.md` for this purpose — `ARCHITECTURE.md` describes the
+Milestone 4 state and has fallen behind.
 
 ---
 
-## 2. Les trois couches, et la règle qui les tient
+## 1. What the app does, in one sentence
+
+A student at FSM publishes a car trip they are going to make; other students
+search for it, book a seat, and both sides get each other's phone number —
+**but only after the booking**.
+
+The whole thing is **three Firestore collections** and **eight screens**. There
+is **no server**: the app talks to Firebase directly, and Firebase is what
+decides who may do what.
+
+---
+
+## 2. The three layers, and the one rule that holds them
 
 ```
 Activities + XML   →   ViewModel   →   Repository   →   Firebase
-   (ce qu'on voit)    (ce qu'on sait)  (ce qu'on lit)
+   (what you see)     (what is known)  (what is read)
 ```
 
-Les flèches ne vont que dans **un seul sens**. La règle concrète, celle qui se
-vérifie en trois secondes devant un jury :
+The arrows go **one way only**. The concrete rule, the one a jury can check in
+three seconds:
 
-> **Aucune Activity n'importe une classe Firebase.**
+> **No Activity imports a Firebase class.**
 
-Ce que chaque couche sait, et surtout ce qu'elle **ignore** :
+What each layer knows, and more importantly what it **does not**:
 
-| Couche | Elle sait | Elle ignore |
+| Layer | It knows | It does not know |
 |---|---|---|
-| **Activity** (`ui/...Activity`) | afficher des vues, réagir aux clics, lire un `Resource` | que Firestore existe ; comment on écrit un document |
-| **ViewModel** | l'état de l'écran, quel message français afficher | ce qu'est une vue ; elle ne détient **aucun `Context`** |
-| **Repository** (`data/repository`) | collections, transactions, lots d'écriture | quel texte l'utilisateur verra |
-| **Firebase** | stocker, et **refuser** | tout le reste |
+| **Activity** (`ui/...Activity`) | how to show views, react to taps, read a `Resource` | that Firestore exists; how a document is written |
+| **ViewModel** | the screen's state, which French message to show | what a view is; it holds **no `Context`** |
+| **Repository** (`data/repository`) | collections, transactions, write batches | which text the user will read |
+| **Firebase** | storing, and **refusing** | everything else |
 
-### Pourquoi ce n'est pas de la décoration
+### Why this is not decoration
 
-Deux problèmes font vraiment mal dans une application Firestore, et ce sont les
-deux que ces couches règlent **par construction** (D1) :
+Two problems genuinely hurt in a Firestore app, and these layers fix both **by
+construction** (D1):
 
-1. **La rotation de l'écran.** Android détruit et recrée l'Activity. Sans
-   `ViewModel`, la requête repart et l'état est perdu. Le `ViewModel` survit à
-   la rotation ; l'écran se reconnecte à un état déjà là.
-2. **Les fuites de listeners.** Un écouteur Firestore oublié continue de
-   recevoir des données pour un écran détruit. `DocumentLiveData` et
-   `QueryLiveData` posent l'écouteur dans `onActive()` et le retirent dans
-   `onInactive()` : la fuite devient **impossible**, pas « évitée si on y
-   pense ».
+1. **Screen rotation.** Android destroys and recreates the Activity. Without a
+   `ViewModel` the query restarts and the state is lost. The `ViewModel`
+   survives rotation; the screen reconnects to state that is already there.
+2. **Listener leaks.** A forgotten Firestore listener keeps receiving data for a
+   destroyed screen. `DocumentLiveData` and `QueryLiveData` attach the listener
+   in `onActive()` and remove it in `onInactive()`: the leak becomes
+   **impossible**, not "avoided if you remember".
 
-### Les deux types de résultat, et pourquoi il y en a deux (D13)
+### The two result types, and why there are two (D13)
 
-C'est la question piège la plus probable, parce que ça ressemble à de la
-duplication.
+This is the likeliest trick question, because it looks like duplication.
 
-- `data/firestore/Reponse<T>` — résultat de la couche **données** : présent,
-  absent, ou erreur brute. **Neutre**, aucun texte.
-- `ui/common/Resource<T>` — état d'**écran** : chargement, succès, erreur, et
-  il porte un **identifiant `R.string`**, donc un choix d'affichage.
+- `data/firestore/Reponse<T>` — a **data layer** result: present, absent, or a
+  raw exception. **Neutral**, no text.
+- `ui/common/Resource<T>` — a **screen** state: loading, success, error, and it
+  carries an **`R.string` id**, which is a display decision.
 
-Si `DocumentLiveData` renvoyait `Resource`, la couche **données** dépendrait de
-la couche **interface** : exactement l'inverse du sens des flèches. Un
-repository n'a pas à décider quelle phrase française l'utilisateur lira. Le
-ViewModel traduit l'un en l'autre — et `ui/common/TraducteurErreur` est le
-**seul** endroit du projet qui connaisse les types d'exception Firebase (D14).
+If `DocumentLiveData` returned `Resource`, the **data** layer would depend on
+the **UI** layer: exactly the reverse of the arrows. A repository has no
+business deciding which French sentence the user reads. The ViewModel converts
+one into the other — and `ui/common/TraducteurErreur` is the **only** place in
+the project that knows Firebase exception types (D14).
+
+**Say it like this:** « `Resource` porte un identifiant `R.string`, donc un
+choix d'affichage. La mettre dans la couche données inverserait le sens des
+dépendances. »
 
 ---
 
-## 3. Le trajet d'une réservation, de bout en bout
+## 3. A booking, end to end
 
-C'est la question la plus probable de l'enseignante : *« montre-moi ce qui se
-passe quand on clique sur Réserver »*. La réponse, classe par classe :
+This is the likeliest question from your teacher: *"show me what happens when
+you tap Book"*. The answer, class by class:
 
-1. **`TrajetDetailActivity`** — l'utilisateur tape « Réserver ». L'Activity ne
-   fait qu'une chose : `viewModel.reserver()`. Elle ne sait pas ce qu'est une
-   transaction.
-2. **`TrajetDetailViewModel`** — appelle `ReservationRepository.reserver()` et
-   publie `Resource.chargement()` : le bouton se désactive, l'écran dit
-   « en cours ».
-3. **`ReservationRepository.reserver()`** — lit d'abord **le téléphone du
-   passager** dans `users/{uid}/prive/contact`. Pourquoi avant et pas dedans ?
-   Parce qu'une transaction Firestore impose **toutes les lectures avant toute
-   écriture**, et ce document n'a rien à voir avec le compteur de places. Pas
-   de numéro → `TelephoneManquantException`, et on s'arrête là : sans numéro, le
-   conducteur ne pourrait pas joindre son passager, donc F10 serait cassé en
-   silence.
-4. **La transaction** (`executerReservation`) — dans l'ordre :
-   - **lectures** : le trajet, puis la réservation `{trajetId}_{passagerId}` ;
-   - **contrôles** : le trajet existe, il est `actif` et pas encore passé, ce
-     n'est pas mon propre trajet, je n'ai pas déjà une réservation confirmée,
-     et **il reste au moins une place** ;
-   - **écritures** : la réservation (`statut = confirmée`) **et**
-     `placesRestantes - 1`, dans la **même** transaction.
-5. **Les security rules** rejouent leur propre version de ces contrôles, côté
-   Google. Si elles refusent, rien n'est écrit.
-6. **Le retour** — le `Task` réussit ou échoue ; le ViewModel transforme
-   l'exception en `Resource.erreur(R.string.…)` ; l'Activity affiche la phrase.
-7. **Et sans que personne ne recharge** : l'écran du **conducteur**, resté
-   ouvert ailleurs, voit `placesRestantes` passer de 2 à 1 et le passager
-   apparaître dans sa liste. C'est l'écouteur temps réel, pas un rafraîchissement.
+1. **`TrajetDetailActivity`** — the user taps "Réserver". The Activity does one
+   thing: `viewModel.reserver()`. It does not know what a transaction is.
+2. **`TrajetDetailViewModel`** — calls `ReservationRepository.reserver()` and
+   publishes `Resource.chargement()`: the button disables, the screen says
+   "in progress".
+3. **`ReservationRepository.reserver()`** — first reads **the passenger's own
+   phone** from `users/{uid}/prive/contact`. Why before, and not inside? Because
+   a Firestore transaction requires **all reads before any write**, and that
+   document has nothing to do with the seat counter. No phone →
+   `TelephoneManquantException`, and we stop there: without a number the driver
+   could not reach their passenger, so F10 would be silently broken.
+4. **The transaction** (`executerReservation`), in order:
+   - **reads**: the trip, then the booking `{trajetId}_{passagerId}`;
+   - **checks**: the trip exists, it is `actif` and not in the past, it is not
+     my own trip, I do not already hold a confirmed booking, and **at least one
+     seat is left**;
+   - **writes**: the booking (`statut = confirmée`) **and**
+     `placesRestantes - 1`, in the **same** transaction.
+5. **The security rules** replay their own version of those checks, on Google's
+   side. If they refuse, nothing is written.
+6. **The return trip** — the `Task` succeeds or fails; the ViewModel turns the
+   exception into `Resource.erreur(R.string.…)`; the Activity shows the
+   sentence.
+7. **And with nobody reloading anything**: the **driver's** screen, left open
+   elsewhere, sees `placesRestantes` go from 2 to 1 and the passenger appear.
+   That is the real-time listener, not a refresh.
 
 ---
 
-## 4. Les trois domiciles de la logique métier
+## 4. The three homes of business logic
 
-La même règle est parfois écrite **deux fois** dans ce projet. Ce n'est pas un
-oubli, et savoir le dire est la différence entre « j'ai copié » et « j'ai
-compris ».
+The same rule is sometimes written **twice** in this project. That is not an
+oversight, and being able to say so is the difference between "I copied this"
+and "I understand this".
 
-| Où | Rôle | Ce qui se passe si on l'enlève |
+| Where | Its job | What happens if you remove it |
 |---|---|---|
-| **`util/Validation`** | confort utilisateur | l'utilisateur reçoit un refus serveur incompréhensible au lieu d'un message sous le champ |
-| **Les transactions** (`ReservationRepository`) | cohérence | deux passagers obtiennent la même place, **sans aucune erreur** |
-| **Les security rules** (`firestore.rules`) | **la seule vraie protection** | n'importe qui lit ou écrit ce qu'il veut avec vingt lignes de SDK |
+| **`util/Validation`** | user comfort | the user gets an incomprehensible server refusal instead of a message under the field |
+| **The transactions** (`ReservationRepository`) | consistency | two passengers get the same seat, **with no error at all** |
+| **The security rules** (`firestore.rules`) | **the only real protection** | anyone reads or writes anything with twenty lines of SDK |
 
-La phrase à retenir, et à dire telle quelle :
+The sentence to remember, and to say as it stands:
 
 > **L'écran est un confort. La règle est la sécurité.**
+> *(The screen is a convenience. The rule is the security.)*
 
-Le SDK Firebase est une bibliothèque publique. Si la règle autorise, la donnée
-est accessible — que l'écran l'affiche ou non. Masquer un champ dans
-l'interface n'est pas de la sécurité (c'est tout le raisonnement de D7 et D21).
+The Firebase SDK is a public library. If the rule allows it, the data is
+reachable — whether or not a screen displays it. Hiding a field in the UI is not
+security (that is the whole reasoning behind D7 and D21).
 
-Les bornes de `Validation` (nom entre 3 et 60 caractères) répètent celles des
-règles. **C'est une duplication réelle**, assumée et documentée des deux côtés
-(D15) : supprimer le contrôle client dégrade les messages, supprimer la règle
-rend la limite contournable. C'est une servitude, pas un défaut.
+`Validation`'s bounds (name between 3 and 60 characters) repeat the rules'.
+**That is real duplication**, accepted and documented on both sides (D15):
+dropping the client check degrades the messages, dropping the rule makes the
+limit bypassable. It is a chore, not a design flaw.
 
 ---
 
-## 5. Le modèle de données
+## 5. The data model
 
-**Trois collections**, plus **deux sous-documents privés** :
+**Three collections**, plus **two private sub-documents**:
 
 ```
-users/{uid}                     nom, ville, dateInscription          lisible par tout connecté
-  └── prive/contact             telephone                            propriétaire SEUL
+users/{uid}                     nom, ville, dateInscription          any signed-in user
+  └── prive/contact             telephone                            OWNER only
 
-trajets/{trajetId}              conducteurId, villeDepart,           lisible par tout connecté
+trajets/{trajetId}              conducteurId, villeDepart,           any signed-in user
                                 villeArrivee, dateHeure,
                                 placesTotal, placesRestantes,
                                 prixParPlace, pointRencontre,
                                 statut  ("actif" | "annulé")
-  └── prive/contact             conducteurId, telephoneConducteur    conducteur + passager CONFIRMÉ
+  └── prive/contact             conducteurId, telephoneConducteur    driver + CONFIRMED passenger
 
 reservations/{trajetId}_{passagerId}
-                                trajetId, passagerId, conducteurId,  passager + conducteur du trajet
-                                statut ("confirmée" | "annulée"),
+                                trajetId, passagerId, conducteurId,  that passenger + the
+                                statut ("confirmée" | "annulée"),    trip's driver
                                 dateReservation, telephonePassager
 ```
 
-Les **noms de champs sont ceux du cahier des charges** — on ne les traduit pas,
-c'est une contrainte du module.
+The **field names are the ones from the spec** — we do not translate them, it is
+a module constraint. (This is also why the French names stay in the code.)
 
-### Pourquoi le téléphone n'est pas dans le profil (D7)
+### Why the phone is not in the profile (D7)
 
-Parce que **les règles Firestore autorisent la lecture document par document,
-jamais champ par champ.** Si `telephone` était dans `users/{uid}` à côté de
-`nom` et `ville` — comme le propose le cahier des charges — alors « le
-téléphone n'est visible qu'après réservation » serait **impossible à
-imposer** : autoriser la lecture du profil autoriserait la lecture du numéro.
+Because **Firestore rules allow reads document by document, never field by
+field.** If `telephone` sat in `users/{uid}` next to `nom` and `ville` — as the
+spec suggests — then "the phone is only visible after booking" would be
+**impossible to enforce**: allowing the profile to be read would allow the
+number to be read.
 
-La solution tient en une phrase : **chacun recopie son propre numéro dans un
-document dont les lecteurs sont déjà les bonnes personnes.**
+The solution in one sentence: **each side copies its own number into a document
+whose readers are already the right people.**
 
-- le conducteur écrit son numéro dans `trajets/{id}/prive/contact` à la
-  publication ;
-- le passager écrit le sien dans la réservation ;
-- `users/{uid}/prive/contact` reste la copie maître, privée.
+- the driver writes their number into `trajets/{id}/prive/contact` when
+  publishing;
+- the passenger writes theirs into the booking;
+- `users/{uid}/prive/contact` stays the master copy, private.
 
-Et pourquoi ne pas simplement copier le numéro du conducteur dans la
-réservation ? Parce que c'est le **passager** qui crée la réservation : il
-devrait **écrire** un numéro qu'il n'a pas encore le droit de **lire**. Pour
-copier une valeur, il faut d'abord pouvoir la lire. Faire recopier à chacun son
-propre numéro supprime la boucle — et couvre F10 dans les **deux** sens.
+And why not simply copy the driver's number into the booking? Because the
+**passenger** is the one creating the booking: they would have to **write** a
+number they are not yet allowed to **read**. To copy a value you must first be
+able to read it. Having each side copy its own number removes the loop — and
+covers F10 in **both** directions.
 
-**Le compromis, à dire avant qu'on le trouve** : le numéro est stocké en
-plusieurs endroits. Changer son numéro dans le profil laisse périmées les
-copies des trajets déjà publiés. La copie maître reste le profil ; rafraîchir
-ses trajets actifs est un travail à planifier, pas gratuit.
+**The trade-off, say it before they find it:** the number is stored in several
+places. Changing it in your profile leaves the copies in already-published trips
+stale. The master copy is the profile; refreshing your active trips is work to
+plan, not free.
 
-### Pourquoi l'identifiant de réservation n'est pas auto-généré (D8)
+**Say it like this:** « Les règles autorisent la lecture document par document,
+jamais champ par champ. Donc chacun recopie son propre numéro là où les lecteurs
+sont déjà les bonnes personnes. »
 
-`reservations/{trajetId}_{passagerId}` est **déterministe**, et c'est ce qui
-rend la protection du téléphone **exprimable** : une règle de sécurité **ne
-sait pas exécuter de requête**. Elle ne peut que vérifier un **chemin exact**
-avec `exists()` ou `get()`. Avec un identifiant aléatoire, la règle « ce
-passager a-t-il réservé ce trajet ? » serait inécrivable.
+### Why the booking id is not auto-generated (D8)
 
-Effet de bord gratuit : deux réservations du même passager sur le même trajet
-**collisionnent**, donc c'est structurellement impossible. Ce qui correspond
-exactement à F6, « réserver **une** place ».
+`reservations/{trajetId}_{passagerId}` is **deterministic**, and that is what
+makes the phone protection **expressible at all**: a security rule **cannot run
+a query**. It can only check an **exact path** with `exists()` or `get()`. With a
+random id, the rule "has this passenger booked this trip?" could not be written.
+
+Free side effect: two bookings by the same passenger on the same trip would
+**collide**, so it is structurally impossible. Which is exactly F6, "book **one**
+seat".
 
 ---
 
-## 6. Les deux points non négociables du module
+## 6. The module's two non-negotiable points
 
-Le cahier des charges en désigne deux. Voici comment chacun tient.
+The spec names two. Here is how each holds.
 
-### a) On ne peut pas surréserver — la transaction
+### a) You cannot overbook — the transaction
 
-Le scénario qui casse tout code naïf : il reste **une** place, deux passagers
-tapent « Réserver » en même temps.
+The scenario that breaks any naive code: **one** seat left, two passengers tap
+"Réserver" at the same time.
 
 ```
-        naïvement (deux écritures)              avec une transaction
-   A lit placesRestantes = 1               A lit (version 7)
-   B lit placesRestantes = 1               B lit (version 7)
-   A écrit 0        ✅                      A valide  → version 8        ✅
-   B écrit 0        ✅  ← même place !       B : « version 7 périmée »
-                                               → Firestore RÉ-EXÉCUTE le bloc
-                                               → relit 0 place
-                                               → PlusDePlaceException    ❌ refusé
+        naively (two writes)                    with a transaction
+   A reads placesRestantes = 1            A reads (version 7)
+   B reads placesRestantes = 1            B reads (version 7)
+   A writes 0       ✅                     A commits → version 8        ✅
+   B writes 0       ✅  ← same seat!        B: "version 7 is stale"
+                                              → Firestore RE-RUNS the block
+                                              → re-reads 0 seats
+                                              → PlusDePlaceException    ❌ refused
 ```
 
-Firestore utilise un **contrôle de concurrence optimiste** : la transaction
-retient la version de chaque document lu et ne valide que si rien n'a bougé.
-Sinon elle **ré-exécute tout le bloc** sur des données fraîches — et notre
-contrôle `placesRestantes <= 0`, qui est **dans** la transaction, rejette
-proprement le second.
+Firestore uses **optimistic concurrency control**: the transaction remembers the
+version of every document it read and only commits if nothing moved. Otherwise
+it **re-runs the whole block** on fresh data — and our `placesRestantes <= 0`
+check, which is **inside** the transaction, cleanly refuses the second one.
 
-Les règles le vérifient aussi, de leur côté, et **plus finement qu'au premier
-essai** : elles exigent une **transition** (pas de réservation avant,
-`confirmée` après) et non la simple existence d'une réservation confirmée.
-Sinon un passager déjà inscrit pouvait décrémenter les places autant de fois
-qu'il voulait — c'est le défaut **D17b**, trouvé sur l'émulateur.
+The rules check it too, on their side, and **more precisely than on the first
+attempt**: they require a **transition** (no booking before, `confirmée` after)
+rather than the mere existence of a confirmed booking. Otherwise a passenger who
+had already booked could decrement the seats as many times as they liked — that
+is defect **D17b**, found on the emulator.
 
-C'est prouvé, pas supposé : `tests/regles/course_derniere_place.py`.
+It is proven, not assumed: `tests/regles/course_derniere_place.py`.
 
-### b) Le téléphone n'est visible qu'après réservation
+### b) The phone is only visible after booking
 
-Trois verrous empilés, du moins au plus solide :
+Three locks, weakest to strongest:
 
-1. **Le document** (D7) — le numéro vit dans un sous-document séparé, parce
-   qu'une règle ne filtre pas les champs.
-2. **La règle de lecture** (D21) — elle n'exige pas « une réservation
-   existe », elle exige une réservation **`confirmée`** :
+1. **The document** (D7) — the number lives in a separate sub-document, because
+   a rule cannot filter fields.
+2. **The read rule** (D21) — it does not require "a booking exists", it requires
+   a **`confirmée`** booking:
 
    ```
    allow read: if estProprietaire(resource.data.conducteurId)
                || (estConnecte() && jeReservaisDeja());
    ```
 
-   `jeReservaisDeja()` fait `exists()` **puis** `get(...).statut == 'confirmée'`.
-   Pourquoi ? Parce qu'**annuler ne supprime pas la réservation** : la
-   suppression est interdite et l'identifiant est déterministe, donc le
-   document reste avec le statut `annulée`. Un `exists()` seul laissait un
-   passager ayant annulé **continuer à lire le numéro du conducteur**.
-   L'écran, lui, le cachait déjà — ce qui est précisément la différence entre
-   un écran et une protection.
+   `jeReservaisDeja()` does `exists()` **then**
+   `get(...).statut == 'confirmée'`. Why? Because **cancelling does not delete
+   the booking**: deletion is forbidden and the id is deterministic, so the
+   document stays with `statut = annulée`. An `exists()` alone let a passenger
+   who had cancelled **keep reading the driver's number**. The screen was
+   already hiding it — which is precisely the difference between a screen and a
+   protection.
 
-3. **La règle d'écriture** (D22) — elle exige que le contact appartienne
-   **à ce trajet** :
+3. **The write rule** (D22) — it requires the contact to belong **to that trip**:
 
    ```
    allow create, update: if estProprietaire(request.resource.data.conducteurId)
@@ -268,255 +274,246 @@ Trois verrous empilés, du moins au plus solide :
                               .data.conducteurId == request.resource.data.conducteurId;
    ```
 
-   Avant cette correction, la règle demandait seulement que l'auteur se
-   déclare **lui-même** `conducteurId`, jamais qu'il soit le conducteur de
-   **ce** trajet : n'importe quel étudiant connecté pouvait écraser le
-   téléphone de n'importe quel trajet par le sien, et un passager l'aurait
-   appelé.
+   Before this fix the rule only asked that the author declare **themselves** as
+   `conducteurId`, never that they be the driver of **that** trip: any signed-in
+   student could overwrite any trip's driver phone with their own, and a
+   passenger would have called it.
 
-   **Pourquoi `getAfter()` et pas `get()`** — c'est le détail qui vaut le
-   détour : à la publication, le trajet et son contact s'écrivent dans **un
-   seul lot**, et chaque écriture d'un lot est évaluée contre l'état
-   d'**avant**. Un `get()` ne verrait pas encore le trajet et refuserait
-   **toute publication**. `getAfter()` lit l'état d'après le commit, donc les
-   deux écritures se valident ensemble.
+   **Why `getAfter()` and not `get()`** — this is the detail worth the detour: at
+   publication the trip and its contact are written in **one batch**, and every
+   write in a batch is evaluated against the state **before** it. A `get()` would
+   not see the trip yet and would refuse **every publication**. `getAfter()`
+   reads the post-commit state, so the two writes validate together.
 
-**L'ordre compte** : `exists()` **avant** `get()`. Un `get()` sur un document
-absent **lève une erreur** au lieu de renvoyer `false`, et une règle qui lève
-une erreur **refuse**. C'est le défaut **D17a**, qui bloquait toute première
-réservation.
+**Order matters**: `exists()` **before** `get()`. A `get()` on a missing document
+**raises an error** instead of returning `false`, and a rule that raises
+**refuses**. That is defect **D17a**, which blocked every first booking.
 
 ---
 
-## 7. Le temps réel
+## 7. Real time
 
 ```java
 // DocumentLiveData / QueryLiveData
-onActive()    → addSnapshotListener(...)   // quelqu'un regarde
-onInactive()  → listener.remove()          // plus personne ne regarde
+onActive()    → addSnapshotListener(...)   // somebody is watching
+onInactive()  → listener.remove()          // nobody is watching
 ```
 
-`LiveData` sait quand il est **observé** par un écran vivant. L'écouteur
-Firestore est donc posé à l'arrivée sur l'écran et retiré quand l'écran passe
-en arrière-plan — **sans une ligne de nettoyage dans les Activities**.
+`LiveData` knows when it is **observed** by a live screen. So the Firestore
+listener is attached on arrival and removed when the screen goes to the
+background — **without a single cleanup line in the Activities**.
 
-C'est le même principe que les couches : on ne demande pas au développeur
-d'être discipliné, on rend la faute impossible.
+Same principle as the layers: we do not ask the developer to be disciplined, we
+make the mistake impossible.
 
-Conséquence visible à la démo : l'écran du conducteur se met à jour **pendant**
-qu'un passager réserve depuis ailleurs. Rien à recharger, aucun bouton.
+Visible consequence in the demo: the driver's screen updates **while** a
+passenger books from somewhere else. Nothing to reload, no button.
 
-Et un cas voisin (D20) : « Mes réservations » a besoin des villes du trajet,
-qui ne sont pas dans la réservation. On **écoute** chaque trajet et on
-recombine dans un `MediatorLiveData`, au lieu de recopier un résumé figé.
-Pourquoi l'inverse de `conducteurId`, qu'on recopie ? Parce que
-`conducteurId` **ne change jamais**, alors que le statut d'un trajet **change**
-— et le seul état que cet écran doit absolument montrer juste est « ce trajet a
-été annulé ». Une copie figée afficherait exactement l'information périmée que
-l'utilisateur a besoin de voir changer. **Ce qui change ne se duplique pas.**
+And a neighbouring case (D20): "Mes réservations" needs the trip's cities, which
+are not in the booking. We **listen** to each trip and recombine in a
+`MediatorLiveData`, instead of copying a frozen summary. Why the opposite of
+`conducteurId`, which we do copy? Because `conducteurId` **never changes**,
+whereas a trip's status **does** — and the one state this screen absolutely must
+get right is "this trip was cancelled". A frozen copy would display exactly the
+stale information the user needs to see change. **What changes is not
+duplicated.**
 
 ---
 
-## 8. La leçon la plus transférable : « les règles ne sont pas des filtres » (D19)
+## 8. The most transferable lesson: "rules are not filters" (D19)
 
-Symptôme : lire les réservations **une par une** passait ; la **requête** qui
-les listait était refusée. L'émulateur a nommé la cause :
+Symptom: reading the bookings **one by one** worked; the **query** that listed
+them was refused. The emulator named the cause:
 
 ```
 Property passagerId is undefined on object. for 'list'
 ```
 
-Explication : sur la lecture d'**un seul** document, `resource.data` est le
-document réel. Sur une **requête**, Firestore **ne lit pas les documents** pour
-décider — il évalue la règle contre les **contraintes de la requête**. Donc
-`resource.data` ne contient que les champs **filtrés**, et lire un autre champ
-ne renvoie pas `false` : cela **lève une erreur**, qui refuse la requête
-**entière**.
+Explanation: on a **single** document read, `resource.data` is the real document.
+On a **query**, Firestore **does not read the documents** to decide — it
+evaluates the rule against the **query's constraints**. So `resource.data`
+contains only the **filtered** fields, and reading any other field does not
+return `false`: it **raises an error**, which refuses the **entire** query.
 
-Deux conséquences, indissociables :
+Two consequences, inseparable:
 
-1. Dans les règles : `resource.data.get('champ', '')`, **jamais** `.champ`.
-2. Côté client : **toute requête filtre sur le champ qui l'autorise** —
-   `passagerId` pour « Mes réservations », `conducteurId` pour la liste des
-   passagers. **Ce filtre n'est pas une commodité, c'est une condition de
-   validité.** À ne jamais « simplifier » parce qu'il a l'air redondant.
+1. In the rules: `resource.data.get('champ', '')`, **never** `.champ`.
+2. On the client: **every query filters on the field that authorises it** —
+   `passagerId` for "Mes réservations", `conducteurId` for the passenger list.
+   **That filter is not a convenience, it is a validity condition.** Never
+   "simplify" it away.
 
-Et une objection à désamorcer : ce filtre n'affaiblit **rien**. Un étudiant qui
-interroge avec `conducteurId == son propre uid` obtient une réponse
-**autorisée mais vide**. *Autorisé ne veut pas dire qu'il voit quelque chose.*
+And one objection to defuse: that filter weakens **nothing**. A student who
+queries with `conducteurId == their own uid` gets an **authorised but empty**
+answer. *Authorised does not mean they can see anything.*
+
+**Say it like this:** « Sur une requête, Firestore évalue la règle contre les
+contraintes de la requête, pas contre les documents. Donc toute requête doit
+filtrer sur le champ qui l'autorise. »
 
 ---
 
-## 9. Les décisions qui portent le reste
+## 9. The decisions that carry the rest
 
-Une ligne chacune. Le détail est dans `DECISIONS.md`.
+One line each. The detail is in `DECISIONS.md` (in French — that one is for the
+grader).
 
-| | Décision | Pourquoi, en une phrase |
+| | Decision | Why, in one sentence |
 |---|---|---|
-| **D1** | MVVM léger (`ViewModel` + `LiveData`), pas de Hilt | règle la rotation et les fuites par construction ; Clean Architecture complète serait de la sur-ingénierie |
-| **D7** | téléphones dans des sous-documents privés | les règles n'autorisent pas champ par champ |
-| **D8** | identifiant de réservation `{trajetId}_{passagerId}` | une règle ne sait pas requêter, seulement vérifier un chemin exact |
-| **D9** | annuler un trajet annule ses réservations, en un seul lot | une seule source de vérité, et un lot n'est jamais à moitié appliqué |
-| **D10** | pas de modification de trajet dans le MVP | la seule mise à jour possible devient « passer à annulé », donc des règles très strictes |
-| **D11** | `terminé` n'est jamais stocké, il est **calculé** | sans serveur, rien ne pourrait l'écrire au bon moment |
-| **D13** | deux types, `Reponse` et `Resource` | sinon la couche données dépendrait de l'interface |
-| **D16** | les règles se testent sur l'**émulateur**, pas en production | la production dit « insufficient permissions » ; l'émulateur donne la **ligne** et la **cause** |
-| **D17** | deux défauts trouvés ainsi | (a) `get()` sur un document absent **échoue** ; (b) une place pouvait être décomptée plusieurs fois |
-| **D18** | la cascade est une garantie du **client**, pas des règles | une règle ne sait pas énumérer une collection |
-| **D19** | une requête doit filtrer sur le champ qui l'autorise | sur une requête, la règle est évaluée contre les contraintes, pas contre les documents |
-| **D20** | le trajet d'une réservation est **écouté**, pas recopié | ce qui change ne se duplique pas |
-| **D21** | lire le numéro exige une réservation **`confirmée`** | annuler ne supprime pas la réservation |
-| **D22** | le contact d'un trajet doit appartenir **à ce trajet** | sinon tout étudiant connecté écrasait n'importe quel téléphone |
+| **D1** | light MVVM (`ViewModel` + `LiveData`), no Hilt | fixes rotation and leaks by construction; full Clean Architecture would be over-engineering |
+| **D7** | phones in private sub-documents | rules cannot authorise field by field |
+| **D8** | booking id `{trajetId}_{passagerId}` | a rule cannot query, only check an exact path |
+| **D9** | cancelling a trip cancels its bookings, in one batch | one source of truth, and a batch is never half-applied |
+| **D10** | no trip editing in the MVP | the only possible update becomes "switch to cancelled", so the rules stay very strict |
+| **D11** | `terminé` is never stored, it is **computed** | with no server, nothing could write it at the right moment |
+| **D13** | two types, `Reponse` and `Resource` | otherwise the data layer would depend on the UI |
+| **D16** | rules are tested on the **emulator**, not in production | production says "insufficient permissions"; the emulator gives the **line** and the **cause** |
+| **D17** | two defects found that way | (a) `get()` on a missing document **fails**; (b) a seat could be decremented several times |
+| **D18** | the cascade is a **client** guarantee, not a rules one | a rule cannot enumerate a collection |
+| **D19** | a query must filter on the field that authorises it | on a query the rule is evaluated against the constraints, not the documents |
+| **D20** | a booking's trip is **listened to**, not copied | what changes is not duplicated |
+| **D21** | reading the number requires a **`confirmée`** booking | cancelling does not delete the booking |
+| **D22** | a trip's contact must belong **to that trip** | otherwise any signed-in student could overwrite any phone |
 
 ---
 
-## 10. Ce que le projet ne fait pas — et pourquoi c'est un choix
+## 10. What the app does not do — and why that is a choice
 
-Dire ces limites **avant** qu'on les trouve change complètement leur effet.
+Saying these limits **before** they are found completely changes their effect.
 
-- **On ne modifie pas un trajet** (D10). Le conducteur annule et republie.
-  Ce n'est pas dans les dix fonctionnalités du MVP (F3 publie, F9 annule), et
-  s'en priver rend les règles du trajet nettement plus strictes.
-- **Le statut `terminé` n'existe pas en base** (D11). Il est **dérivé** de
-  `dateHeure` : les recherches filtrent `statut == "actif"` **et**
-  `dateHeure > maintenant`, et l'interface affiche « terminé » comme libellé
-  calculé. L'alternative — laisser le premier client qui lit le trajet écrire
-  son statut — obligerait les règles à autoriser l'écriture dans le trajet
-  d'autrui : exactement le trou qu'on ferme.
-- **La cascade d'annulation a deux limites assumées** (D18), et aucune n'est
-  contournable sans serveur :
-  1. **les règles ne peuvent pas EXIGER la cascade** — elles ne savent pas
-     énumérer une collection. Elles interdisent bien au conducteur d'annuler
-     une réservation **isolément** (via `getAfter()`, le trajet doit devenir
-     `annulé` dans le même commit), mais rien n'empêche d'annuler le trajet en
-     laissant des réservations `confirmée` ;
-  2. **la requête est hors du lot** — un `WriteBatch` est atomique pour ses
-     écritures, mais la liste des réservations à annuler vient d'une requête
-     exécutée **avant** le commit. Une transaction ne pourrait pas faire mieux :
-     elle ne lit que des documents **désignés par référence**, jamais une
-     requête. Ce n'est pas un compromis de confort, c'est une impossibilité.
+- **Trips cannot be edited** (D10). The driver cancels and republishes. It is
+  not one of the ten MVP features (F3 publishes, F9 cancels), and going without
+  it makes the trip rules far stricter.
+- **The `terminé` status does not exist in the database** (D11). It is
+  **derived** from `dateHeure`: searches filter `statut == "actif"` **and**
+  `dateHeure > now`, and the UI shows "terminé" as a computed label. The
+  alternative — letting the first client that reads a trip write its status —
+  would force the rules to allow writing into someone else's trip: exactly the
+  hole we are closing.
+- **The cancellation cascade has two accepted limits** (D18), and neither can be
+  worked around without a server:
+  1. **the rules cannot REQUIRE the cascade** — they cannot enumerate a
+     collection. They do forbid the driver from cancelling a booking **on its
+     own** (via `getAfter()`, the trip must become `annulé` in the same commit),
+     but nothing stops them cancelling the trip and leaving bookings
+     `confirmée`;
+  2. **the query is outside the batch** — a `WriteBatch` is atomic for its
+     writes, but the list of bookings to cancel comes from a query run
+     **before** the commit. A transaction could not do better: it only reads
+     documents **named by reference**, never a query. This is not a comfort
+     trade-off, it is an impossibility.
 
-  D'où deux garde-fous : l'annulation est **idempotente** (la relancer rattrape
-  une réservation arrivée en retard), et « Mes réservations » fait primer un
-  trajet `annulé` sur une réservation restée `confirmée` — sinon le passager
-  irait attendre un trajet qui n'aura pas lieu.
-- **Hors connexion** : le cache Firestore sert les **lectures**, mais une
-  **transaction échoue** sans réseau. Réserver affiche donc une erreur
-  explicite en français. Ce n'est pas un oubli, c'est la sémantique des
-  transactions Firestore.
-- **Pas de vérification d'email, pas de notifications, pas de messagerie,
-  pas de carte** : ce sont les options **O1 à O6** du cahier des charges, et
-  elles ne commencent qu'après le MVP. Le MVP d'abord **était** la mesure de
-  risque.
-- **Icône de lancement** : encore l'icône système par défaut.
-- **Test sur smartphone réel** : exigé par le §4 du cahier des charges, pas
-  encore fait. Tout a été vérifié sur l'émulateur AVD.
+  Hence two safeguards: cancellation is **idempotent** (re-running it catches a
+  late booking), and "Mes réservations" lets a `annulé` trip override a booking
+  still marked `confirmée` — otherwise the passenger would go and wait for a
+  trip that will not happen.
+- **Offline**: the Firestore cache serves **reads**, but a **transaction fails**
+  without network. So booking shows an explicit French error. That is not an
+  oversight, it is Firestore transaction semantics.
+- **No email verification, no notifications, no messaging, no map**: those are
+  options **O1 to O6** in the spec, and they only start after the MVP. MVP first
+  **was** the risk management.
+- **Launcher icon**: still the default system icon.
+- **Real-device test**: required by §4 of the spec, not done yet. Everything was
+  verified on the AVD emulator.
 
 ---
 
-## 11. Comment on sait que ça marche
+## 11. How we know it works
 
-Ne jamais dire « ça marche » : dire **ce qui a été exécuté**.
+Never say "it works": say **what was executed**.
 
-| Preuve | Ce qu'elle couvre |
+| Evidence | What it covers |
 |---|---|
-| **32 tests unitaires** (`.\gradlew.bat :app:testDebugUnitTest`) | `Validation`, `Telephone`, les modèles — la logique pure, sans Android |
-| **41 cas de règles** sur l'émulateur Firestore (`tests/regles/`) | qui peut lire quoi, qui peut écrire quoi, et la course à la dernière place |
-| **Scénarios à deux utilisateurs** (`tests/production/`) | la cascade d'annulation avec un vrai passager, et D21 **en production** (403 → 200 → 403) |
-| **Parcours manuels sur l'AVD** | les huit écrans, et le temps réel observé à l'œil |
+| **32 unit tests** (`.\gradlew.bat :app:testDebugUnitTest`) | `Validation`, `Telephone`, the models — pure logic, no Android |
+| **41 rule cases** on the Firestore emulator (`tests/regles/`) | who may read what, who may write what, and the race for the last seat |
+| **Two-user scenarios** (`tests/production/`) | the cancellation cascade with a real passenger, and D21 **in production** (403 → 200 → 403) |
+| **Manual runs on the AVD** | the eight screens, and real time seen with your own eyes |
 
-**La méthode qui a tout débloqué** (D16) : les règles se testent sur
-l'**émulateur local**. En production, un refus se résume à « Missing or
-insufficient permissions » — aucune ligne, aucune cause. L'émulateur fait
-tourner le vrai moteur de règles et donne la ligne **et** la cause. Le défaut
-qui bloquait toute réservation a été trouvé en une exécution :
-`evaluation error at L240:22 for 'get', Null value error`, après que quatre
-hypothèses plausibles eurent été éliminées en vain.
+**The method that unblocked everything** (D16): rules are tested on the **local
+emulator**. In production a refusal is just "Missing or insufficient
+permissions" — no line, no cause. The emulator runs the real rules engine and
+gives the line **and** the cause. The defect that blocked every booking was
+found in one run: `evaluation error at L240:22 for 'get', Null value error`,
+after four plausible hypotheses had been eliminated for nothing.
 
-**Le test à deux utilisateurs avec un seul émulateur** : l'écran joue un
-utilisateur, un **script authentifié** (Auth REST + Firestore REST, sans aucun
-privilège particulier) joue l'autre. C'est aussi la seule façon de **voir** le
-temps réel sur un appareil unique : l'écriture arrive d'ailleurs pendant que
-l'écran reste ouvert.
+**Two users with a single emulator**: the screen plays one user, and an
+**authenticated script** (Auth REST + Firestore REST, with no special privilege)
+plays the other. It is also the only way to **see** real time on a single
+device: the write arrives from elsewhere while the screen stays open.
 
-**Ce qui n'est pas prouvé**, et qu'il faut dire tel quel :
+**What is not proven**, and should be said as such:
 
-- la cascade n'a été vérifiée qu'avec **un** passager ; rien dans le code ne
-  distingue un passager de trois, mais ce n'est pas la même phrase que
-  « vérifié » ;
-- aucun test **instrumenté** (Espresso) : les parcours d'écran ont été joués à
-  la main et via `adb`, pas automatisés ;
-- pas de test sur appareil réel.
+- the cascade has only been verified with **one** passenger; nothing in the code
+  distinguishes one passenger from three, but that is not the same sentence as
+  "verified";
+- no **instrumented** tests (Espresso): the screen flows were run by hand and
+  through `adb`, not automated;
+- no real-device test.
 
-**Et une leçon qui vaut d'être racontée** : **cinq** harnais de test ont
-silencieusement déformé leurs propres entrées dans ce projet. Le dernier
-annonçait « surréservation possible » alors que son propre premier commit avait
-été refusé. D'où la règle : **vérifier l'outil avant d'accuser le code**, et
-faire dire au harnais *laquelle* des deux choses a échoué.
+**And one story worth telling**: **five** test harnesses silently deformed their
+own inputs in this project. The last one announced "overbooking is possible"
+when its own first commit had in fact been refused. Hence the rule: **check the
+tool before blaming the code**, and make the harness say *which* of the two
+failed.
 
 ---
 
-## 12. Les questions probables, et quoi répondre
+## 12. Likely questions, and what to answer
 
-**« Pourquoi Java et pas Kotlin ? »**
-Contrainte du module : Java pour le comportement, XML pour la présentation.
-Ni Kotlin, ni Compose. Ce n'était pas un choix.
+**"Why Java and not Kotlin?"**
+A module constraint: Java for behaviour, XML for presentation. No Kotlin, no
+Compose. It was not a choice.
 
-**« Pourquoi aucun serveur ? »**
-Firebase Authentication pour l'identité, Cloud Firestore pour les données, et
-les **security rules** tiennent le rôle que tiendrait un backend : elles
-s'exécutent chez Google, à chaque requête, et l'application ne peut pas les
-contourner. Le prix à payer est que la logique exprimable est limitée — pas de
-boucle, pas de requête, un plafond d'accès documentaires (10 pour une lecture,
-20 par requête). Plusieurs décisions du projet (D8, D11, D18) existent
-uniquement à cause de ces limites.
+**"Why no server?"**
+Firebase Authentication for identity, Cloud Firestore for data, and the
+**security rules** play the role a backend would: they run on Google's side, on
+every request, and the app cannot bypass them. The price is that the expressible
+logic is limited — no loops, no queries, a cap on document accesses (10 for a
+read, 20 per query). Several decisions in this project (D8, D11, D18) exist only
+because of those limits.
 
-**« Qu'est-ce qu'une transaction, concrètement ? »**
-Un bloc « lire, décider, écrire » que Firestore **ré-exécute** si l'un des
-documents lus a changé entre-temps. Sans elle, deux passagers lisent « 1 place »
-et écrivent tous les deux « 0 » **sans aucune erreur** — un bug invisible en
-test mono-utilisateur, et garanti le jour de la démonstration.
+**"What is a transaction, concretely?"**
+A "read, decide, write" block that Firestore **re-runs** if any document it read
+has changed meanwhile. Without it, two passengers read "1 seat" and both write
+"0" **with no error at all** — a bug that is invisible in single-user testing and
+guaranteed on demo day.
 
-**« Pourquoi deux classes de résultat ? »**
-Voir §2 : `Resource` porte un `R.string`, donc un choix d'interface. La mettre
-dans la couche données inverserait le sens des dépendances.
+**"Why two result classes?"**
+See §2: `Resource` carries an `R.string`, so a UI decision. Putting it in the
+data layer would invert the dependency direction.
 
-**« Comment prouvez-vous qu'on ne surbooke pas ? »**
-Deux fois. Dans le code, le contrôle est **dans** la transaction. Dans les
-règles, le décrément n'est permis que lié à une **transition** de réservation
-dans le **même** commit. Et c'est exécuté :
-`tests/regles/course_derniere_place.py`.
+**"How do you prove you cannot overbook?"**
+Twice. In the code, the check is **inside** the transaction. In the rules, the
+decrement is only allowed when tied to a booking **transition** in the **same**
+commit. And it is executed: `tests/regles/course_derniere_place.py`.
 
-**« Comment empêchez-vous un passager de lire un numéro sans réserver ? »**
-Le numéro est dans un **document séparé** (les règles ne filtrent pas les
-champs), et la règle exige une réservation **`confirmée`**, pas seulement
-existante — parce qu'annuler ne supprime pas la réservation. Vérifié en
-production : refusé, autorisé après réservation, refusé à nouveau après
-annulation.
+**"How do you stop a passenger reading a number without booking?"**
+The number is in a **separate document** (rules do not filter fields), and the
+rule requires a **`confirmée`** booking, not merely an existing one — because
+cancelling does not delete the booking. Verified in production: refused, allowed
+after booking, refused again after cancelling.
 
-**« Et un bug que vous avez trouvé vous-même ? »**
-Trois, tous dans les règles, et **aucun** trouvé par un test qui échouait : par
-relecture. D17 (deux défauts), D21 (le numéro lisible après annulation),
-D22 (n'importe qui pouvait écraser le téléphone d'un trajet). Chaque fois : un
-test qui **échoue d'abord**, puis la correction, puis toutes les suites
-relancées.
+**"A bug you found yourself?"**
+Three, all in the rules, and **none** found by a failing test: by re-reading.
+D17 (two defects), D21 (the number still readable after cancelling), D22 (anyone
+could overwrite a trip's phone). Each time: a test that **fails first**, then the
+fix, then every suite re-run.
 
-**« Qu'est-ce que vous n'avez pas fait ? »**
-§10, dans l'ordre : pas de modification de trajet, pas d'options O1–O6, la
-cascade garantie par le client et non par les règles, l'icône par défaut, et
-pas de test sur appareil réel.
+**"Does F10 work both ways?"**
+Yes. The passenger taps the driver's number, the driver taps a passenger's line,
+and both open the dialer — `ACTION_DIAL`, not `ACTION_CALL`: DIAL opens the
+dialer and lets the user decide, **with no permission at all**. `ACTION_CALL`
+would place the call directly and would require `CALL_PHONE`, which the spec does
+not ask for.
 
-**« F10 marche-t-il dans les deux sens ? »**
-Oui. Le passager tape le numéro du conducteur, le conducteur tape la ligne d'un
-passager, et les deux ouvrent le composeur — `ACTION_DIAL`, pas `ACTION_CALL` :
-DIAL ouvre le composeur et laisse l'utilisateur décider, **sans aucune
-permission**. `ACTION_CALL` appellerait directement et exigerait
-`CALL_PHONE`, que le cahier des charges ne demande pas.
+**"What did you not do?"**
+§10, in order: no trip editing, no options O1–O6, the cascade guaranteed by the
+client rather than the rules, the default icon, and no real-device test.
 
-**« Si vous recommenciez ? »**
-Les règles d'abord, les écrans après. Les trois défauts corrigés tard
-(D17, D21, D22) tenaient tous à des propriétés du moteur de règles —
-`get()` qui échoue sur un document absent, une requête évaluée contre ses
-contraintes — qu'un écran ne révèle jamais. Et l'émulateur **dès le premier
-jour** : quatre hypothèses éliminées en vain avant de l'installer, puis la
-cause nommée en une exécution.
+**"What if you started again?"**
+Rules first, screens after. The three defects fixed late (D17, D21, D22) all came
+down to properties of the rules engine — `get()` failing on a missing document, a
+query evaluated against its constraints — that a screen never reveals. And the
+emulator **from day one**: four hypotheses eliminated for nothing before
+installing it, then the cause named in a single run.
