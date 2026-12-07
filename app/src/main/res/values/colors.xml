@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    La palette du projet. Ce sont exactement les couleurs du diaporama de
+    soutenance : l'application projetée et les slides derrière elle doivent se
+    lire comme un seul projet, pas comme deux travaux différents.
+
+    Ces noms ne sont employés QU'ICI et dans themes.xml. Les écrans, eux, ne
+    citent jamais une couleur : ils passent par ?attr/colorPrimary et compagnie.
+    C'est ce qui permet de changer toute la palette sans ouvrir une seule mise
+    en page — et c'était déjà vrai avant cette palette, puisqu'aucun layout ne
+    contient de littéral #RRGGBB.
+-->
+<resources>
+
+    <!-- Le vert sarcelle porte l'identité : boutons, champs, accents. -->
+    <color name="fsm_teal">#1D5D5B</color>
+    <color name="fsm_teal_bright">#2B7A78</color>
+    <color name="fsm_teal_pale">#D9E7E6</color>
+
+    <!-- L'ambre ne sert qu'à souligner. Son contraste sur fond clair suffit
+         pour du gras ou du grand texte, pas pour du corps de texte. -->
+    <color name="fsm_amber">#B5551F</color>
+    <color name="fsm_amber_pale">#F2E2D6</color>
+
+    <!-- Fonds et textes. -->
+    <color name="fsm_ink">#16202B</color>
+    <color name="fsm_light">#F6F7F3</color>
+    <color name="fsm_paper">#E8EAE1</color>
+    <color name="fsm_muted">#4C5A66</color>
+
+    <!-- Uniquement des traits : contours de cartes, séparateurs. Jamais du
+         texte, le contraste serait insuffisant. -->
+    <color name="fsm_outline">#B6C2C1</color>
+
+</resources>

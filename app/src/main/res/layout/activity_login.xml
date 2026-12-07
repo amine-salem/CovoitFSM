@@ -5,6 +5,7 @@
     deviendrait inatteignable.
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/racine"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -14,41 +15,57 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="@dimen/space_xl">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginTop="@dimen/space_xxl"
+            android:layout_marginBottom="@dimen/space_xl"
             android:text="@string/titre_connexion"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            style="@style/Text.PageTitle" />
 
-        <EditText
-            android:id="@+id/champEmail"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:autofillHints="emailAddress"
-            android:hint="@string/champ_email"
-            android:inputType="textEmailAddress"
-            android:minHeight="48dp" />
+        <!--
+            L'identifiant reste sur le TextInputEditText, pas sur le
+            TextInputLayout qui l'enveloppe : le code fait
+            findViewById(R.id.champEmail) dans un champ de type EditText, et
+            TextInputEditText EST un EditText. Déplacer l'identifiant sur
+            l'enveloppe casserait la compilation.
+        -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:hint="@string/champ_email">
 
-        <EditText
-            android:id="@+id/champMotDePasse"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="password"
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champEmail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="emailAddress"
+                android:inputType="textEmailAddress" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
             android:hint="@string/champ_mot_de_passe"
-            android:inputType="textPassword"
-            android:minHeight="48dp" />
+            app:endIconMode="password_toggle">
 
-        <Button
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champMotDePasse"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="password"
+                android:inputType="textPassword" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/boutonConnexion"
+            style="@style/Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="@dimen/space_xl"
             android:text="@string/action_se_connecter" />
 
         <ProgressBar
@@ -56,23 +73,23 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_l"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/texteErreur"
+            style="@style/Text.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textColor="?attr/colorError"
+            android:layout_marginTop="@dimen/space_l"
             android:visibility="gone" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/lienInscription"
-            style="?attr/borderlessButtonStyle"
+            style="@style/Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_s"
             android:text="@string/lien_creer_compte" />
 
     </LinearLayout>

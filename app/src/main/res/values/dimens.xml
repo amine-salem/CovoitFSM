@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    L'échelle d'espacement. Avant, les neuf mises en page portaient 84 valeurs
+    en dur : des 4, 8, 12, 16, 24 et 32 dp posés au cas par cas, donc un écran
+    respirait et le suivant non, sans que personne l'ait décidé.
+
+    Une échelle ne rend pas l'application plus belle à elle seule. Elle rend
+    l'incohérence visible : « layout_marginTop="@dimen/space_l" » se compare
+    d'un fichier à l'autre, « 16dp » ne se compare pas.
+-->
+<resources>
+
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_s">8dp</dimen>
+    <dimen name="space_m">12dp</dimen>
+    <dimen name="space_l">16dp</dimen>
+    <dimen name="space_xl">24dp</dimen>
+    <dimen name="space_xxl">32dp</dimen>
+
+    <!-- Cartes : le rayon et l'écart entre deux lignes d'une liste. -->
+    <dimen name="card_corner">16dp</dimen>
+    <dimen name="card_gap">8dp</dimen>
+
+    <!--
+        48dp est le minimum recommandé pour une cible tactile. Les douze champs
+        et listes déroulantes le portaient déjà en dur ; il est nommé ici pour
+        que les lignes de passagers l'adoptent aussi — ce sont des cibles
+        tactiles depuis F10.
+    -->
+    <dimen name="touch_min">48dp</dimen>
+
+</resources>

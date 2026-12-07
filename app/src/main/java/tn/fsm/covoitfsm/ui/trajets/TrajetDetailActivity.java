@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -58,7 +57,14 @@ public class TrajetDetailActivity extends AppCompatActivity {
     private ProgressBar progression;
     private TextView texteErreur;
 
-    private LinearLayout blocConducteur;
+    /**
+     * Le bloc réservé au conducteur. Déclaré en {@link View} et non en
+     * {@code LinearLayout} : dans le layout, l'identifiant est porté par la
+     * carte qui enveloppe le bloc, pour que le masquer masque aussi son
+     * contour. Une MaterialCardView est un FrameLayout, donc la conversion
+     * échouerait au démarrage. Ce champ ne reçoit que des setVisibility.
+     */
+    private View blocConducteur;
     private TextView texteNombrePassagers;
     private LinearLayout listePassagers;
     private Button boutonAnnulerTrajet;
@@ -357,17 +363,20 @@ public class TrajetDetailActivity extends AppCompatActivity {
         return vue;
     }
 
-    /** Une ligne de texte ajoutée par le code, au même format que les autres. */
+    /**
+     * Une ligne de texte ajoutée par le code, au même format que les autres.
+     *
+     * <p>La ligne est <b>gonflée depuis {@code item_passager.xml}</b> et non
+     * construite à la main : taille, couleur, hauteur minimale et marge vivent
+     * ainsi dans les ressources, avec le reste de l'interface. Gonfler en
+     * passant {@code listePassagers} comme parent sans l'y rattacher est ce
+     * qui permet au {@code layout_marginTop} du fichier d'être respecté — sans
+     * quoi il faudrait recalculer la marge en pixels à la main.
+     */
     private TextView ligneTexte(String texte) {
-        TextView vue = new TextView(this);
+        TextView vue = (TextView) getLayoutInflater()
+                .inflate(R.layout.item_passager, listePassagers, false);
         vue.setText(texte);
-        vue.setTextSize(16f);
-        vue.setGravity(Gravity.START);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = (int) (4 * getResources().getDisplayMetrics().density);
-        vue.setLayoutParams(params);
         return vue;
     }
 
