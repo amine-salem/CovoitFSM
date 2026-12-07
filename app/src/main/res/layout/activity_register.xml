@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/racine"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -9,50 +10,62 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="@dimen/space_xl">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginTop="@dimen/space_xxl"
+            android:layout_marginBottom="@dimen/space_xl"
             android:text="@string/titre_inscription"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            style="@style/Text.PageTitle" />
 
-        <EditText
-            android:id="@+id/champNom"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:autofillHints="name"
-            android:hint="@string/champ_nom"
-            android:inputType="textPersonName"
-            android:minHeight="48dp" />
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:hint="@string/champ_nom">
 
-        <EditText
-            android:id="@+id/champEmail"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="emailAddress"
-            android:hint="@string/champ_email"
-            android:inputType="textEmailAddress"
-            android:minHeight="48dp" />
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champNom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="name"
+                android:inputType="textPersonName" />
 
-        <EditText
-            android:id="@+id/champTelephone"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="phoneNumber"
-            android:hint="@string/champ_telephone"
-            android:inputType="phone"
-            android:minHeight="48dp" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/champ_email">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champEmail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="emailAddress"
+                android:inputType="textEmailAddress" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/champ_telephone">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champTelephone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="phoneNumber"
+                android:inputType="phone" />
+
+        </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
+            style="@style/Text.Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_l"
             android:text="@string/champ_ville" />
 
         <!--
@@ -65,23 +78,29 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:entries="@array/villes"
-            android:minHeight="48dp" />
+            android:minHeight="@dimen/touch_min" />
 
-        <EditText
-            android:id="@+id/champMotDePasse"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="newPassword"
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
             android:hint="@string/champ_mot_de_passe"
-            android:inputType="textPassword"
-            android:minHeight="48dp" />
+            app:endIconMode="password_toggle">
 
-        <Button
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champMotDePasse"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="newPassword"
+                android:inputType="textPassword" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/boutonInscription"
+            style="@style/Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="@dimen/space_xl"
             android:text="@string/action_s_inscrire" />
 
         <ProgressBar
@@ -89,23 +108,23 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_l"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/texteErreur"
+            style="@style/Text.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textColor="?attr/colorError"
+            android:layout_marginTop="@dimen/space_l"
             android:visibility="gone" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/lienConnexion"
-            style="?attr/borderlessButtonStyle"
+            style="@style/Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_s"
             android:text="@string/lien_deja_inscrit" />
 
     </LinearLayout>

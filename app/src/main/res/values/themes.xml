@@ -1,3 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Le thème de l'application.
+
+    Parent CLAIR et non DayNight : ce que le jury voit ne doit pas dépendre du
+    réglage sombre de l'appareil sur lequel on démontre. `forceDarkAllowed` à
+    false ferme la dernière porte — sans lui, Android 10 et suivants peuvent
+    inverser les couleurs d'un thème clair tout seuls.
+
+    On ne redéfinit que les rôles qui portent vraiment l'apparence. Material 3
+    en déduit le reste (états désactivés, ondulations, conteneurs), ce qu'une
+    liste exhaustive écrite à la main ferait moins bien.
+-->
 <resources>
-    <style name="Theme.CovoitFSM" parent="Theme.Material3.DayNight" />
+
+    <style name="Theme.CovoitFSM" parent="Theme.Material3.Light">
+
+        <!-- Identité : boutons remplis, champs actifs, barre d'action. -->
+        <item name="colorPrimary">@color/fsm_teal</item>
+        <item name="colorOnPrimary">@color/fsm_light</item>
+        <item name="colorPrimaryContainer">@color/fsm_teal_pale</item>
+        <item name="colorOnPrimaryContainer">@color/fsm_ink</item>
+
+        <item name="colorSecondary">@color/fsm_teal_bright</item>
+        <item name="colorOnSecondary">@color/fsm_light</item>
+
+        <!-- L'accent. Employé avec parcimonie, voir colors.xml. -->
+        <item name="colorTertiary">@color/fsm_amber</item>
+        <item name="colorOnTertiary">@color/fsm_light</item>
+        <item name="colorTertiaryContainer">@color/fsm_amber_pale</item>
+        <item name="colorOnTertiaryContainer">@color/fsm_ink</item>
+
+        <!-- Surfaces : le fond des cartes et la couleur du texte courant. -->
+        <item name="colorSurface">@color/fsm_light</item>
+        <item name="colorOnSurface">@color/fsm_ink</item>
+        <item name="colorSurfaceVariant">@color/fsm_paper</item>
+        <item name="colorOnSurfaceVariant">@color/fsm_muted</item>
+        <item name="android:colorBackground">@color/fsm_light</item>
+
+        <item name="colorOutline">@color/fsm_outline</item>
+        <item name="colorOutlineVariant">@color/fsm_outline</item>
+
+        <!--
+            colorError garde la valeur de Material 3. Sept mises en page le
+            citent déjà par ?attr/colorError, et une erreur ne doit pas prendre
+            la couleur d'accent : le lecteur ne distinguerait plus « important »
+            de « cassé ».
+        -->
+
+        <!-- La barre d'action, en sarcelle. Voir styles.xml : le second style
+             est ce qui rend son titre et ses icônes lisibles dessus. -->
+        <item name="actionBarStyle">@style/ActionBar.Branded</item>
+        <item name="actionBarTheme">@style/ThemeOverlay.ActionBar.Branded</item>
+
+        <!--
+            Barres système. Depuis Android 15 (targetSdk 36) statusBarColor
+            n'est plus respecté : la barre d'état est transparente et le fond
+            de la barre d'action se prolonge dessous. Elle est donc sarcelle,
+            et les icônes de l'appareil doivent être CLAIRES — d'où
+            windowLightStatusBar à false. À vérifier à l'écran et non au
+            raisonnement : c'est le genre de détail qui se voit en une capture.
+        -->
+        <item name="android:statusBarColor">@color/fsm_teal</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">true</item>
+
+        <item name="android:forceDarkAllowed">false</item>
+
+    </style>
+
 </resources>

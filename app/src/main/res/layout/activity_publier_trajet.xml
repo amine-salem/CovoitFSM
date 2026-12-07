@@ -9,12 +9,13 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="@dimen/space_xl">
 
         <TextView
+            style="@style/Text.Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_s"
             android:text="@string/champ_ville_depart" />
 
         <Spinner
@@ -22,12 +23,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:entries="@array/villes"
-            android:minHeight="48dp" />
+            android:minHeight="@dimen/touch_min" />
 
         <TextView
+            style="@style/Text.Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_l"
             android:text="@string/champ_ville_arrivee" />
 
         <Spinner
@@ -35,61 +37,74 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:entries="@array/villes"
-            android:minHeight="48dp" />
+            android:minHeight="@dimen/touch_min" />
 
         <!--
             Des boutons plutot que des widgets DatePicker/TimePicker inline :
             les sélecteurs en plein écran prennent toute la hauteur et
             rendraient le formulaire inutilisable sur un téléphone.
         -->
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/boutonDate"
-            style="?attr/borderlessButtonStyle"
+            style="@style/Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" />
+            android:layout_marginTop="@dimen/space_l" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/boutonHeure"
-            style="?attr/borderlessButtonStyle"
+            style="@style/Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <EditText
-            android:id="@+id/champPlaces"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="none"
-            android:hint="@string/champ_places"
-            android:inputType="number"
-            android:minHeight="48dp" />
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/champ_places">
 
-        <EditText
-            android:id="@+id/champPrix"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="none"
-            android:hint="@string/champ_prix"
-            android:inputType="numberDecimal"
-            android:minHeight="48dp" />
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champPlaces"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="none"
+                android:inputType="number" />
 
-        <EditText
-            android:id="@+id/champPointRencontre"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="none"
-            android:hint="@string/champ_point_rencontre"
-            android:inputType="text"
-            android:minHeight="48dp" />
+        </com.google.android.material.textfield.TextInputLayout>
 
-        <Button
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/champ_prix">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champPrix"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="none"
+                android:inputType="numberDecimal" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field"
+            android:layout_marginTop="@dimen/space_m"
+            android:hint="@string/champ_point_rencontre">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/champPointRencontre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="none"
+                android:inputType="text" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/boutonPublier"
+            style="@style/Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="@dimen/space_xl"
             android:text="@string/action_publier" />
 
         <ProgressBar
@@ -97,15 +112,15 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_l"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/texteErreur"
+            style="@style/Text.Error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textColor="?attr/colorError"
+            android:layout_marginTop="@dimen/space_l"
             android:visibility="gone" />
 
     </LinearLayout>

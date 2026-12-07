@@ -8,7 +8,6 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -65,7 +64,6 @@ public class MesTrajetsActivity extends AppCompatActivity {
 
         adaptateur = new TrajetAdapter(this::ouvrirDetail);
         liste.setLayoutManager(new LinearLayoutManager(this));
-        liste.addItemDecoration(new DividerItemDecoration(this, DividerItemDecoration.VERTICAL));
         liste.setAdapter(adaptateur);
 
         viewModel.getTrajets().observe(this, this::afficher);

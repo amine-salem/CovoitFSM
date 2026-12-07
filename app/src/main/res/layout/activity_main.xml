@@ -5,65 +5,81 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <LinearLayout
+    <!--
+        Les filtres dans une carte : ils forment un bloc qu'on remplit avant de
+        lire les résultats. Sans contour, la barre de filtres et la première
+        ligne de la liste se lisaient comme une seule zone.
+    -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/Card.Section"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="16dp">
+        android:layout_marginStart="@dimen/space_m"
+        android:layout_marginTop="@dimen/space_m"
+        android:layout_marginEnd="@dimen/space_m">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:padding="@dimen/space_m">
 
-            <Spinner
-                android:id="@+id/filtreDepart"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp" />
+                android:orientation="horizontal">
 
-            <Spinner
-                android:id="@+id/filtreArrivee"
-                android:layout_width="0dp"
+                <Spinner
+                    android:id="@+id/filtreDepart"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="@dimen/touch_min" />
+
+                <Spinner
+                    android:id="@+id/filtreArrivee"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:layout_weight="1"
+                    android:minHeight="@dimen/touch_min" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:minHeight="48dp" />
+                android:layout_marginTop="@dimen/space_s"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonFiltreDate"
+                    style="@style/Button.Text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonRechercher"
+                    style="@style/Button.Primary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:text="@string/action_rechercher" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/boutonFiltreDate"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1" />
-
-            <Button
-                android:id="@+id/boutonRechercher"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:text="@string/action_rechercher" />
-
-        </LinearLayout>
-
-    </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <ProgressBar
         android:id="@+id/progression"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="@dimen/space_xl"
         android:visibility="gone" />
 
     <!-- État vide et état d'erreur sont deux vues distinctes : « aucun trajet
@@ -71,22 +87,22 @@
          le plus courant des listes. -->
     <TextView
         android:id="@+id/texteVide"
+        style="@style/Text.Empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="32dp"
-        android:gravity="center"
-        android:padding="16dp"
+        android:layout_marginTop="@dimen/space_xxl"
+        android:padding="@dimen/space_l"
         android:text="@string/etat_aucun_trajet"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/texteErreur"
+        style="@style/Text.Error"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="32dp"
+        android:layout_marginTop="@dimen/space_xxl"
         android:gravity="center"
-        android:padding="16dp"
-        android:textColor="?attr/colorError"
+        android:padding="@dimen/space_l"
         android:visibility="gone" />
 
     <!--
@@ -101,8 +117,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="@dimen/space_s"
         android:clipToPadding="false"
-        android:paddingBottom="16dp" />
+        android:paddingBottom="@dimen/space_l" />
 
 </LinearLayout>

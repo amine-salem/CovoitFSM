@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Une ligne de la liste des passagers (F8), et la cible du doigt pour F10.
+
+    `android:clickable` est VOLONTAIREMENT absent. C'est lignePassager() qui
+    rend la ligne cliquable, et seulement quand le numéro est exploitable : une
+    ligne sans numéro, comme « Aucun passager pour le moment », doit rester du
+    texte inerte. Le poser ici rendrait toutes les lignes cliquables, y compris
+    celles qui ne peuvent rien composer — et `uiautomator dump`, qui est la
+    façon dont on vérifie F10, cesserait de distinguer les deux.
+
+    Le fond ondulé, lui, est sans danger : un arrière-plan ne rend pas une vue
+    cliquable, et une ondulation ne se dessine que sur une vue qui l'est. La
+    ligne appelable gagne donc un retour au doigt, l'autre ne gagne rien.
+
+    La marge est sur l'élément et non dans le style : un layout_* placé dans un
+    style n'est honoré que si le gonfleur connaît le parent, ce qui est une
+    subtilité dont on n'a pas besoin ici.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Text.Body"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_xs"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/touch_min"
+    android:paddingTop="@dimen/space_s"
+    android:paddingBottom="@dimen/space_s" />
