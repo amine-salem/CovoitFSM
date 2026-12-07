@@ -13,7 +13,7 @@ out loud**, in French.
 
 | | To do | Why |
 |---|---|---|
-| ☐ | **Deploy the rules** (below) | the D22 fix is not in production |
+| ✅ | ~~Deploy the rules~~ — **done 2026-12-07**, D22 verified `403 -> 403` | kept below in case the rules ever need redeploying |
 | ☐ | Emulator started, app installed, **network on** | a transaction fails offline |
 | ☐ | **Publish trip B** from the app (see §1) | you need a trip to find in the search |
 | ☐ | `tests/comptes.local.md` open | the two accounts' passwords |
@@ -21,7 +21,11 @@ out loud**, in French.
 | ☐ | **The backup video reachable** (`demo-secours\`) | §9 of the spec calls for it |
 | ☐ | The whole flow **played once** | that is what stops you finding an empty screen in front of the teacher |
 
-### Deploying the rules — do this first
+### Deploying the rules — already done, kept for reference
+
+**Done on 2026-12-07 and verified**: the attack returns `403 -> 403` and the
+real driver still writes (`200 -> 200`). Nothing to do before the room. The
+commands below are kept in case the rules are changed again.
 
 One self-contained line: it sets the JDK, moves into the project folder, and
 deploys. It works in whichever terminal tab you run it in.

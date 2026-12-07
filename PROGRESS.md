@@ -9,22 +9,29 @@ Mis à jour à la fin de chaque milestone.
 **Milestone 11 — en cours, 2026-12-06. La soutenance a lieu le 7 ou le
 8 décembre 2026.**
 
-Trois livrables écrits, volontairement **séparés** : `COMPRENDRE.md` (le projet
-expliqué, pour répondre aux questions), un jeu de **12 slides** en français
-(artefact publié), et `SOUTENANCE.md` (le script de démonstration clic par
-clic, les comptes, les interdits, le plan B).
+> **Note on language.** The user asked on 2026-12-07 for the project's
+> documents in English. This block and the 2026-12-07 journal entry are in
+> English; **the dated entries before that date are still in French**, as is the
+> rest of this file. The application's interface stays in French — a
+> specification constraint.
 
-**L'écart F10 est comblé** : côté conducteur, la ligne d'un passager ouvre
-maintenant le composeur. F10 demandait « appeler le conducteur **ou le
-passager** » ; seule la moitié passager fonctionnait.
+Three written deliverables, deliberately **separate**: `COMPRENDRE.md` (the
+project explained, to answer the questions), a set of **12 slides** in English
+(published artifact), and `SOUTENANCE.md` (the click-by-click demo script, the
+accounts, the forbidden actions, plan B).
 
-⚠️ **Les règles ne sont toujours pas déployées.** L'attaque de D22 a été
-rejouée contre la production le 2026-12-06 à 22 h : `403 -> 200`. Le trou est
-ouvert.
+**The F10 gap is closed**: on the driver's side, a passenger's line now opens
+the dialer. F10 asked for "call the driver **or the passenger**"; only the
+passenger half worked.
 
-**Reste pour clore M11** : le déploiement des règles, la **vidéo de secours**
-(§9 du cahier des charges), le test sur appareil réel, l'icône de lancement, et
-la réinitialisation du mot de passe du compte « amine ».
+**The rules are deployed and the D22 hole is closed in production** — verified
+2026-12-07, see the entry of that date.
+
+**The backup video exists**: three clips in `demo-secours/` (ignored by Git).
+
+**Left to close M11**: the real-device test, the launcher icon, resetting the
+"amine" account's password, refreshing `ARCHITECTURE.md`, and translating this
+file and the code comments.
 
 ---
 
@@ -195,6 +202,44 @@ Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 ---
 
 ## Journal
+
+### Milestone 11 — the deploy and the translations — 2026-12-07
+
+**The rules are deployed.** The D22 fix is in production. Verified by replaying
+the attack rather than by trusting the CLI's output:
+
+```
+python tests\production\scenario_contact.py attaque
+  [OK ] overwrite another driver's trip phone number    403 -> 403
+  [OK ] the real driver still writes                    200 -> 200
+```
+
+Both halves matter. The first is the hole closing: the same call returned
+`403 -> 200` on 2026-12-06, so this is the one proving the deployed rule really
+is the repository's. The second is the check that the fix did not break
+publication — `getAfter()` was chosen over `get()` precisely so that a trip and
+its contact, written in a single batch, validate together (D22).
+
+**The documents are translated into English**, because the user said on
+2026-12-07 that they do not read French well, and a document they cannot read
+cannot do its job the day before a defense. Translated: `COMPRENDRE.md`,
+`SOUTENANCE.md`, the 12 slides, `DECISIONS.md` and `CLAUDE.md`.
+
+**What stays in French, and these are not preferences**: the application's
+interface (an explicit specification constraint, "Interface en français"), the
+Firestore field names (same source), and the commit messages — a grader reads
+the history. The dated journal entries before today stay in French too: they
+record what was observed on the day, and rewriting them would change a record
+into a reconstruction.
+
+**Still in French, translation pending**: this file's earlier entries,
+`ARCHITECTURE.md` (which also still describes the state at M4), `GIT_WORKFLOW.md`
+and the code comments across the 38 Java files.
+
+**Still not done**: the real-device test, the launcher icon, resetting the
+"amine" account's password.
+
+---
 
 ### Milestone 11 — 2026-12-06
 
@@ -1085,7 +1130,7 @@ minimum ni de `minSdk` minimum pour AGP 9.x.
 
 ## Ce qui reste à vérifier
 
-- **Déployer les règles** : la correction D22 n'est pas en production.
+- ~~**Déployer les règles**~~ — fait le 2026-12-07, D22 est en production.
 - Lancement sur un **appareil réel** (le cahier des charges l'exige) — seul
   l'émulateur a été utilisé pour l'instant.
 - Alignement du JDK entre Studio et le terminal, pour éviter « ça compile dans

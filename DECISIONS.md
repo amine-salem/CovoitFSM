@@ -1,451 +1,433 @@
-# Journal des décisions — CovoitFSM
+# Decision log — CovoitFSM
 
-Chaque décision importante, avec les options envisagées et le raisonnement.
-On ne re-discute pas une décision enregistrée ici ; on l'amende explicitement.
+Every significant decision, with the options considered and the reasoning.
+A decision recorded here is not re-debated; it is amended explicitly.
 
-Format : **Décision / Options / Choix / Raisonnement / Compromis / Statut**
+Format: **Decision / Options / Choice / Reasoning / Trade-offs / Status**
+
+Firestore field names stay in French (`villeDepart`, `placesRestantes`,
+`conducteurId`…): they are a module constraint and must not be translated.
 
 ---
 
-## D1 — Architecture : couches simples ou MVVM ?
+## D1 — Architecture: plain layers or MVVM?
 
-- **Options** : (a) les Activities appellent les repositories directement avec
-  des callbacks ; (b) MVVM léger : `ViewModel` + `LiveData`, sans framework
-  d'injection ni classes « use case » ; (c) Clean Architecture complète avec
-  Hilt et use cases.
-- **Choix** : **(b) MVVM léger.**
-- **Raisonnement** : les deux problèmes qui font vraiment mal dans une
-  application Firestore sont la **rotation** (requête relancée, état perdu) et
-  les **fuites de listeners**. `ViewModel` + `LiveData` sensible au cycle de vie
-  les corrigent structurellement, et non en se souvenant d'être prudent.
-  (c) serait de la sur-ingénierie pour un projet étudiant.
-- **Compromis** : un concept de plus à apprendre avant le premier écran, plus la
-  dépendance `androidx.lifecycle`. L'option (a) démarre plus vite mais fait
-  réécrire le même code de nettoyage huit fois.
-- **Statut** : approuvée le 2026-11-30.
+- **Options**: (a) Activities call the repositories directly with callbacks;
+  (b) light MVVM: `ViewModel` + `LiveData`, with no injection framework and no
+  "use case" classes; (c) full Clean Architecture with Hilt and use cases.
+- **Choice**: **(b) light MVVM.**
+- **Reasoning**: the two problems that genuinely hurt in a Firestore app are
+  **rotation** (query restarted, state lost) and **listener leaks**.
+  `ViewModel` plus lifecycle-aware `LiveData` fix both structurally, rather
+  than by remembering to be careful. (c) would be over-engineering for a
+  student project.
+- **Trade-offs**: one more concept to learn before the first screen, plus the
+  `androidx.lifecycle` dependency. Option (a) starts faster but makes you write
+  the same cleanup code eight times.
+- **Status**: approved 2026-11-30.
 
 ## D2 — compileSdk / targetSdk / minSdk
 
-- **Options** : (a) utiliser `android-37.0`, déjà installé ; (b) télécharger
-  l'API 36 et s'aligner strictement sur le cahier des charges.
-- **Choix** : **compileSdk 37, targetSdk 36, minSdk 26.**
-- **Raisonnement** : seul `android-37.0` est installé, et le SDK ne dispose pas
-  de `cmdline-tools`, donc aucune plateforme ne peut être installée depuis le
-  terminal. `targetSdk` n'est qu'une déclaration de manifeste et ne nécessite
-  aucun téléchargement : on respecte donc la promesse « API 36 » du cahier des
-  charges sans étape manuelle. API 37 est exactement le maximum documenté
-  d'AGP 9.5.
-- **Compromis** : `compileSdk` est 37 et non 36. Pour s'aligner, installer
-  l'API 36 via le SDK Manager et changer une ligne de `app/build.gradle.kts`.
-- **Statut** : approuvée le 2026-11-30, amendée le même jour (voir ci-dessus :
-  l'option (b) avait été approuvée, puis écartée faute de `cmdline-tools`).
+- **Options**: (a) use `android-37.0`, already installed; (b) download API 36
+  and match the spec exactly.
+- **Choice**: **compileSdk 37, targetSdk 36, minSdk 26.**
+- **Reasoning**: only `android-37.0` is installed, and the SDK has no
+  `cmdline-tools`, so no platform can be installed from the terminal.
+  `targetSdk` is only a manifest declaration and needs no download: the spec's
+  "API 36" promise is therefore honoured with no manual step. API 37 is exactly
+  the documented maximum for AGP 9.5.
+- **Trade-offs**: `compileSdk` is 37 rather than 36. To align, install API 36
+  through the SDK Manager and change one line of `app/build.gradle.kts`.
+- **Status**: approved 2026-11-30, amended the same day (option (b) had been
+  approved, then dropped for want of `cmdline-tools`).
 
-## D3 — Types de retour des repositories
+## D3 — Repository return types
 
-- **Options** : (a) exposer les types Firebase (`Task<T>`, `Query`) jusqu'à
-  l'Activity ; (b) `LiveData<Resource<T>>` en lecture et `Task<Void>` en
-  écriture ; (c) une interface de callback par repository.
-- **Choix** : **(b)**, avec une petite classe `Resource<T>` portant
-  `{ LOADING | SUCCESS | ERROR }` + données + message.
-- **Raisonnement** : les états chargement / vide / succès / erreur sont exigés.
-  Sans `Resource`, cela devient trois booléens dispersés par écran plus une
-  chaîne d'erreur nullable, et les états se désynchronisent.
-- **Compromis** : une classe de plus. En échange, tous les écrans traitent
-  l'état de façon identique.
-- **Statut** : approuvée le 2026-11-30.
+- **Options**: (a) expose the Firebase types (`Task<T>`, `Query`) all the way to
+  the Activity; (b) `LiveData<Resource<T>>` for reads and `Task<Void>` for
+  writes; (c) one callback interface per repository.
+- **Choice**: **(b)**, with a small `Resource<T>` class carrying
+  `{ LOADING | SUCCESS | ERROR }` + data + message.
+- **Reasoning**: the loading / empty / success / error states are required.
+  Without `Resource`, that becomes three booleans scattered per screen plus a
+  nullable error string, and the states drift out of sync.
+- **Trade-offs**: one more class. In exchange, every screen handles state
+  identically.
+- **Status**: approved 2026-11-30.
 
-## D4 — Stratégie de branches Git
+## D4 — Git branching strategy
 
-- **Choix** : `main` toujours compilable ; une branche `feature/*` par
-  milestone, créée **au démarrage** de ce milestone, fusionnée avec
-  `git merge --no-ff` puis supprimée.
-- **Raisonnement** : `--no-ff` garde un commit de fusion visible par
-  fonctionnalité, donc `git log --graph` raconte l'histoire du projet — utile à
-  la soutenance. Les branches créées à la demande font que `git branch` reflète
-  toujours la réalité.
-- **Compromis** : historique un peu plus chargé qu'avec des fusions
-  fast-forward.
-- **Statut** : approuvée le 2026-11-30. Détails dans `GIT_WORKFLOW.md`.
+- **Choice**: `main` always compiles; one `feature/*` branch per milestone,
+  created **at the start** of that milestone, merged with `git merge --no-ff`
+  and then kept.
+- **Reasoning**: `--no-ff` keeps one visible merge commit per feature, so
+  `git log --graph` tells the project's story — useful at the defense. Creating
+  branches on demand means `git branch` always reflects reality.
+- **Trade-offs**: a slightly busier history than fast-forward merges.
+- **Status**: approved 2026-11-30. Details in `GIT_WORKFLOW.md`.
 
-## D5 — Dépôt distant
+## D5 — Remote repository
 
-- **Choix** : GitHub, dépôt **privé**, créé avec `gh` **après** le premier
-  commit local.
-- **Raisonnement** : voir `git remote add` et `push -u` avec du contenu réel
-  plutôt qu'un dépôt vide ; un dépôt privé évite les questions de publication
-  de travaux notés. On pourra le rendre public à la soutenance.
-- **Statut** : approuvée le 2026-11-30.
+- **Choice**: GitHub, **private** repository, created with `gh` **after** the
+  first local commit.
+- **Reasoning**: it lets you see `git remote add` and `push -u` with real
+  content rather than an empty repository; a private repository avoids any
+  question about publishing graded work. It can be made public at the defense.
+- **Status**: approved 2026-11-30.
 
-## D6 — `google-services.json` : committé ou ignoré ?
+## D6 — `google-services.json`: committed or ignored?
 
-- **Options** : (a) le committer ; (b) l'ignorer et documenter sa régénération.
-- **Choix** : **(b) ignoré.**
-- **Raisonnement** : ce n'est pas un secret au sens d'un mot de passe — il est
-  embarqué dans l'APK et la vraie protection reste les security rules. Mais il
-  identifie **votre** projet Firebase, et le committer dans un dépôt qui peut
-  devenir public invite des inconnus à consommer votre quota gratuit. L'ignorer
-  force aussi à documenter correctement la configuration Firebase.
-- **Compromis** : un `git clone` neuf ne compile pas avant d'avoir retéléchargé
-  le fichier depuis la console Firebase. À documenter dans `ARCHITECTURE.md`.
-- **Statut** : approuvée le 2026-11-30.
+- **Options**: (a) commit it; (b) ignore it and document how to regenerate it.
+- **Choice**: **(b) ignored.**
+- **Reasoning**: it is not a secret in the sense a password is — it ships inside
+  the APK, and the real protection remains the security rules. But it does
+  identify **your** Firebase project, and committing it to a repository that may
+  become public invites strangers to burn your free quota. Ignoring it also
+  forces the Firebase configuration to be documented properly.
+- **Trade-offs**: a fresh `git clone` will not build until the file is
+  re-downloaded from the Firebase console. To be documented in
+  `ARCHITECTURE.md`.
+- **Status**: approved 2026-11-30.
 
-## D7 — Où stocker les numéros de téléphone
+## D7 — Where to store phone numbers
 
-- **Problème** : les security rules Firestore autorisent la lecture **par
-  document, pas par champ**. L'exigence « le téléphone n'est visible qu'après
-  réservation » est donc **impossible à imposer** si `telephone` se trouve dans
-  `users/{uid}` à côté de `nom` et `ville`, comme le propose le cahier des
-  charges.
-- **Options** : (a) garder la structure du cahier des charges et masquer le
-  champ dans l'interface ; (b) copier le téléphone dans la réservation au
-  moment de réserver ; (c) document public + sous-document privé.
-- **Choix** : **chaque partie copie son propre numéro dans un document dont les
-  lecteurs sont déjà les bonnes personnes.**
-  - `users/{uid}/prive/contact.telephone` — copie maître, propriétaire seul.
-  - `trajets/{id}/prive/contact.telephoneConducteur` — écrit par le
-    **conducteur** à la publication ; lisible par qui possède une réservation.
-  - `reservations/{...}.telephonePassager` — écrit par le **passager** à la
-    réservation ; lisible par ce passager et le conducteur du trajet.
-- **Raisonnement** : l'option (a) n'est pas de la sécurité, n'importe quel
-  étudiant lit le document complet avec le SDK. L'option (b) telle quelle est
-  **irréalisable** : c'est le passager qui crée la réservation, il devrait donc
-  **écrire** le numéro du conducteur alors qu'il n'a pas le droit de le **lire**
-  — pour copier une valeur il faut d'abord pouvoir la lire. Faire copier à
-  chacun son propre numéro supprime la boucle, et couvre F10 dans les **deux**
-  sens (le conducteur doit aussi appeler ses passagers).
-- **Compromis** : le numéro est stocké en plusieurs endroits. Modifier son
-  numéro dans `ProfilActivity` laisse les copies des trajets déjà publiés
-  périmées. La copie maître reste `users/{uid}/prive/contact` et un conducteur
-  peut légitimement rafraîchir ses propres trajets actifs — travail à planifier,
-  pas gratuit.
-- **Statut** : approuvée le 2026-11-30. Écart documenté par rapport au modèle de
-  données du cahier des charges ; les noms de champs sont inchangés.
+- **Problem**: Firestore security rules authorise reads **per document, not per
+  field**. The requirement "the phone number is only visible after booking" is
+  therefore **impossible to enforce** if `telephone` sits in `users/{uid}` next
+  to `nom` and `ville`, as the spec proposes.
+- **Options**: (a) keep the spec's structure and hide the field in the UI;
+  (b) copy the phone number into the booking at booking time; (c) a public
+  document plus a private sub-document.
+- **Choice**: **each side copies its own number into a document whose readers
+  are already the right people.**
+  - `users/{uid}/prive/contact.telephone` — the master copy, owner only.
+  - `trajets/{id}/prive/contact.telephoneConducteur` — written by the
+    **driver** at publication; readable by whoever holds a booking.
+  - `reservations/{...}.telephonePassager` — written by the **passenger** at
+    booking time; readable by that passenger and by the trip's driver.
+- **Reasoning**: option (a) is not security — any student reads the whole
+  document with the SDK. Option (b) as stated is **impossible**: the passenger
+  is the one creating the booking, so they would have to **write** the driver's
+  number while having no right to **read** it — and to copy a value you must
+  first be able to read it. Having each side copy its own number removes the
+  loop, and covers F10 in **both** directions (the driver must be able to call
+  their passengers too).
+- **Trade-offs**: the number is stored in several places. Changing it in
+  `ProfilActivity` leaves the copies in already-published trips stale. The
+  master copy stays `users/{uid}/prive/contact`, and a driver may legitimately
+  refresh their own active trips — work to plan, not free.
+- **Status**: approved 2026-11-30. A documented deviation from the spec's data
+  model; the field names are unchanged.
 
-## D8 — Identifiant déterministe des réservations
+## D8 — Deterministic booking id
 
-- **Choix** : `reservations/{trajetId}_{passagerId}` au lieu d'un identifiant
-  auto-généré.
-- **Raisonnement** : les security rules **ne savent pas exécuter de requête** ;
-  elles ne peuvent que vérifier un chemin exact avec `exists()` / `get()`. Sans
-  identifiant déterministe, la règle qui protège le téléphone du conducteur est
-  inexprimable. Effet de bord gratuit : une double réservation par le même
-  passager devient structurellement impossible (collision d'identifiant).
-- **Compromis** : un passager ne peut réserver qu'une place par trajet — ce qui
-  correspond à F6 (« réserver **une** place »).
-- **Statut** : approuvée le 2026-11-30.
+- **Choice**: `reservations/{trajetId}_{passagerId}` instead of an
+  auto-generated id.
+- **Reasoning**: security rules **cannot run a query**; they can only check an
+  exact path with `exists()` / `get()`. Without a deterministic id, the rule
+  protecting the driver's phone number is inexpressible. Free side effect: a
+  double booking by the same passenger becomes structurally impossible (id
+  collision).
+- **Trade-offs**: a passenger can only book one seat per trip — which matches
+  F6 ("book **one** seat").
+- **Status**: approved 2026-11-30.
 
-## D9 — Annulation d'un trajet avec réservations confirmées (F9)
+## D9 — Cancelling a trip that has confirmed bookings (F9)
 
-- **Options** : (a) trajet `annulé`, réservations inchangées ; (b) cascade
-  atomique ; (c) interdire l'annulation s'il existe des réservations.
-- **Choix** : **(b)** — trajet vers `annulé` et toutes ses réservations
-  `confirmée` vers `annulée`, dans un seul `WriteBatch`.
-- **Raisonnement** : une seule source de vérité, les passagers voient l'état
-  réel dans « Mes réservations », et le batch est atomique donc jamais
-  à moitié appliqué.
-- **Compromis** : `annulée` signifie alors à la fois « le passager a annulé » et
-  « le conducteur a annulé le trajet ». Si l'interface doit les distinguer, il
-  faudra une valeur supplémentaire.
-- **Statut** : approuvée le 2026-11-30.
+- **Options**: (a) trip `annulé`, bookings untouched; (b) an atomic cascade;
+  (c) forbid cancellation when bookings exist.
+- **Choice**: **(b)** — the trip goes to `annulé` and all its `confirmée`
+  bookings go to `annulée`, in a single `WriteBatch`.
+- **Reasoning**: one source of truth, passengers see the real state in "My
+  bookings", and the batch is atomic so it is never half-applied.
+- **Trade-offs**: `annulée` then means both "the passenger cancelled" and "the
+  driver cancelled the trip". If the UI must tell them apart, an extra value
+  will be needed.
+- **Status**: approved 2026-11-30.
 
-## D10 — Modification d'un trajet
+## D10 — Editing a trip
 
-- **Choix** : **pas de modification dans le MVP.** Le conducteur annule et
-  republie.
-- **Raisonnement** : la table des acteurs du cahier des charges mentionne
-  « modifier », mais la modification **ne fait pas partie des dix
-  fonctionnalités MVP** (F3 publie, F9 annule). Conséquence très utile : la
-  seule mise à jour qu'un conducteur peut faire sur un trajet est de passer
-  `statut` à `annulé`, ce qui rend les security rules nettement plus strictes.
-- **Compromis** : une faute de frappe dans le point de rencontre oblige à
-  annuler les réservations existantes.
-- **Statut** : approuvée le 2026-11-30.
+- **Choice**: **no editing in the MVP.** The driver cancels and republishes.
+- **Reasoning**: the spec's actor table mentions "edit", but editing is **not
+  one of the ten MVP features** (F3 publishes, F9 cancels). A very useful
+  consequence: the only update a driver can make to a trip is setting `statut`
+  to `annulé`, which makes the security rules markedly stricter.
+- **Trade-offs**: a typo in the meeting point forces you to cancel the existing
+  bookings.
+- **Status**: approved 2026-11-30.
 
-## D11 — Qui termine un trajet ?
+## D11 — Who finishes a trip?
 
-- **Problème** : sans serveur ni tâche planifiée, rien ne peut faire passer un
-  trajet à `terminé` quand son heure de départ est dépassée.
-- **Options** : (a) dériver de la date ; (b) le conducteur marque le trajet
-  terminé ; (c) écriture paresseuse par le premier client qui lit le trajet.
-- **Choix** : **(a) dérivé de `dateHeure`, jamais stocké.** Les recherches
-  filtrent `statut == "actif"` **ET** `dateHeure > maintenant` ; l'interface
-  affiche « terminé » comme libellé calculé.
-- **Raisonnement** : (c) obligerait les rules à laisser n'importe qui écrire
-  dans le trajet d'autrui — exactement le trou qu'on veut fermer. (b) dépend de
-  la mémoire du conducteur, donc le filtre de date reste nécessaire de toute
-  façon : on se retrouverait avec les deux mécanismes.
-- **Compromis** : le champ stocké ne contient donc que `actif` ou `annulé` —
-  écart documenté par rapport aux trois valeurs du cahier des charges, la
-  troisième étant calculée. Nécessite un index composite Firestore.
-- **Statut** : approuvée le 2026-11-30.
+- **Problem**: with no server and no scheduled task, nothing can move a trip to
+  `terminé` once its departure time has passed.
+- **Options**: (a) derive it from the date; (b) the driver marks the trip
+  finished; (c) a lazy write by the first client that reads the trip.
+- **Choice**: **(a) derived from `dateHeure`, never stored.** Searches filter
+  `statut == "actif"` **and** `dateHeure > now`; the UI shows "finished" as a
+  computed label.
+- **Reasoning**: (c) would force the rules to let anyone write into someone
+  else's trip — exactly the hole we want to close. (b) depends on the driver
+  remembering, so the date filter would still be needed anyway: you would end up
+  with both mechanisms.
+- **Trade-offs**: the stored field therefore only ever holds `actif` or
+  `annulé` — a documented deviation from the spec's three values, the third
+  being computed. Requires a Firestore composite index.
+- **Status**: approved 2026-11-30.
 
-## D12 — Configuration du projet Firebase
+## D12 — Firebase project configuration
 
-- **Projet** : `covoitfsm` (identifiant permanent).
-- **Google Analytics** : **désactivé**. Il ajoute des SDK et des obligations de
-  consentement dont un MVP n'a aucun besoin, et l'activer imposait d'accepter
-  en plus les conditions Google Analytics.
-- **Cloud Firestore, édition Standard** : l'édition Enterprise est payante et
-  n'apporte rien ici.
-- **Emplacement : `europe-west8` (Milan)** — **permanent, non modifiable**.
-  C'est la région Firestore la plus proche de la Tunisie (Tunis–Milan environ
-  600 km, contre environ 1 600 km pour la Belgique). L'écart réel se compte en
-  dizaines de millisecondes : le choix est défendable, pas décisif.
-- **Règles de départ : mode production** (`allow read, write: if false`).
-  Le mode test ouvrirait la base à tout le monde pendant 30 jours. Les vraies
-  règles arrivent au Milestone 10 ; d'ici là, tout est refusé, ce qui est la
-  bonne valeur par défaut.
-- **Sauvegardes planifiées** : non activées, elles exigent le plan payant
-  Blaze. Le projet reste sur le plan gratuit Spark.
-- **Authentification** : fournisseur `Email/Password` activé. Le lien par email
-  sans mot de passe reste désactivé : F1 demande email **et** mot de passe.
+- **Project**: `covoitfsm` (permanent id).
+- **Google Analytics**: **disabled**. It adds SDKs and consent obligations an
+  MVP has no need of, and enabling it would also have required accepting the
+  Google Analytics terms.
+- **Cloud Firestore, Standard edition**: the Enterprise edition is paid and
+  brings nothing here.
+- **Location: `europe-west8` (Milan)** — **permanent, not changeable**. It is
+  the Firestore region closest to Tunisia (Tunis–Milan about 600 km, against
+  about 1600 km for Belgium). The real difference is tens of milliseconds: the
+  choice is defensible, not decisive.
+- **Starting rules: production mode** (`allow read, write: if false`). Test mode
+  would open the database to everyone for 30 days. The real rules arrive at
+  Milestone 10; until then everything is refused, which is the right default.
+- **Scheduled backups**: not enabled, they require the paid Blaze plan. The
+  project stays on the free Spark plan.
+- **Authentication**: the `Email/Password` provider is enabled. Passwordless
+  email links stay disabled: F1 asks for an email **and** a password.
 
-**Conséquence utile pour tester** : avec des règles en mode production, une
-lecture depuis l'application doit renvoyer `PERMISSION_DENIED`. C'est le
-résultat **attendu** et il prouve trois choses d'un coup — la requête est
-partie, elle a trouvé le bon projet, et les règles sont appliquées. Une erreur
-`UNAVAILABLE` signifierait au contraire un problème de réseau ou de
-configuration.
+**A useful consequence for testing**: with rules in production mode, a read from
+the app must return `PERMISSION_DENIED`. That is the **expected** result and it
+proves three things at once — the request left, it found the right project, and
+the rules are being applied. An `UNAVAILABLE` error would instead mean a network
+or configuration problem.
 
-**Statut** : appliquée le 2026-11-30.
+**Status**: applied 2026-11-30.
 
-## D13 — Deux types de résultat : `Reponse` et `Resource`
+## D13 — Two result types: `Reponse` and `Resource`
 
-- **Problème** : `Resource<T>` vit dans `ui.common` et transporte un
-  identifiant `R.string`, donc un choix d'affichage. Si `DocumentLiveData`
-  l'utilisait, la couche **données** dépendrait de la couche **interface** —
-  l'inverse exact du sens des dépendances de `ARCHITECTURE.md`.
-- **Options** : (a) déplacer `Resource` dans un package neutre ; (b) laisser la
-  couche données renvoyer un type à elle, traduit par le ViewModel.
-- **Choix** : **(b)**. `data.firestore.Reponse<T>` est neutre — données,
-  absence, ou exception brute. Le ViewModel le traduit en `Resource<T>`.
-- **Raisonnement** : un repository n'a pas à décider quel texte français
-  l'utilisateur verra. L'option (a) aurait mis une classe portant des
-  `R.string` dans un package neutre, ce qui déplace le problème sans le régler.
-- **Compromis** : deux types au lieu d'un, et une conversion à écrire dans
-  chaque ViewModel. En échange, la règle de dépendance tient vraiment.
-- **Statut** : appliquée le 2026-12-05.
+- **Problem**: `Resource<T>` lives in `ui.common` and carries an `R.string` id,
+  which is a display decision. If `DocumentLiveData` used it, the **data** layer
+  would depend on the **UI** layer — the exact reverse of the dependency
+  direction in `ARCHITECTURE.md`.
+- **Options**: (a) move `Resource` into a neutral package; (b) let the data
+  layer return a type of its own, translated by the ViewModel.
+- **Choice**: **(b)**. `data.firestore.Reponse<T>` is neutral — data, absence,
+  or a raw exception. The ViewModel translates it into `Resource<T>`.
+- **Reasoning**: a repository has no business deciding which French text the
+  user will see. Option (a) would have put a class carrying `R.string` ids into
+  a neutral package, which moves the problem without solving it.
+- **Trade-offs**: two types instead of one, and a conversion to write in every
+  ViewModel. In exchange, the dependency rule actually holds.
+- **Status**: applied 2026-12-05.
 
-## D14 — `TraducteurErreur`, un seul endroit qui connaît les exceptions Firebase
+## D14 — `TraducteurErreur`, one single place that knows Firebase exceptions
 
-- **Choix** : extraire la traduction exception Firebase → message français dans
-  `ui.common.TraducteurErreur`, utilisée par tous les ViewModels.
-- **Raisonnement** : `ProfilViewModel` avait besoin des mêmes traductions que
-  `AuthViewModel`. Dupliquer garantissait qu'un jour les deux écrans diraient
-  des choses différentes pour la même panne.
-- **Compromis assumé** : cette classe importe des types Firebase alors qu'elle
-  est dans `ui`. La règle « l'UI ignore Firebase » vise les **Activities** ;
-  choisir un message est une décision d'interface, et concentrer cette
-  connaissance dans un fichier vaut mieux que l'éparpiller.
-- **Statut** : appliquée le 2026-12-05.
+- **Choice**: extract the Firebase-exception-to-French-message translation into
+  `ui.common.TraducteurErreur`, used by every ViewModel.
+- **Reasoning**: `ProfilViewModel` needed the same translations as
+  `AuthViewModel`. Duplicating them guaranteed that one day the two screens
+  would say different things about the same failure.
+- **Accepted trade-off**: this class imports Firebase types even though it lives
+  in `ui`. The rule "the UI knows nothing of Firebase" targets the
+  **Activities**; choosing a message is a UI decision, and concentrating that
+  knowledge in one file beats scattering it.
+- **Status**: applied 2026-12-05.
 
-## D15 — Bornes de validation dupliquées entre client et règles
+## D15 — Validation bounds duplicated between client and rules
 
-- **Constat** : `Validation.NOM_MIN/NOM_MAX` (3 et 60) répètent les bornes
-  écrites dans `firestore.rules`. C'est une duplication réelle, et rien ne
-  l'empêche de diverger.
-- **Choix** : l'assumer et la documenter des deux côtés plutôt que de
-  supprimer l'une des deux.
-- **Raisonnement** : les deux contrôles ont des rôles différents (D7, section
-  « validation vs règles »). Supprimer le contrôle client donnerait un refus
-  serveur incompréhensible ; supprimer la règle rendrait la limite
-  contournable. Les garder alignés est une servitude, pas un défaut de
-  conception.
-- **Statut** : appliquée le 2026-12-05.
+- **Observation**: `Validation.NOM_MIN/NOM_MAX` (3 and 60) repeat the bounds
+  written in `firestore.rules`. That is real duplication, and nothing stops them
+  drifting apart.
+- **Choice**: accept it and document it on both sides rather than remove either.
+- **Reasoning**: the two checks have different jobs (D7, "validation vs rules").
+  Removing the client check would give an incomprehensible server refusal;
+  removing the rule would make the limit bypassable. Keeping them aligned is a
+  chore, not a design flaw.
+- **Status**: applied 2026-12-05.
 
-## D16 — Les règles se testent sur l'émulateur local, pas en production
+## D16 — Rules are tested on the local emulator, not in production
 
-- **Problème** : en production, un refus se résume à « Missing or insufficient
-  permissions ». Aucune ligne, aucune cause. Isoler la condition fautive
-  supposait de déployer des règles affaiblies sur la base réelle.
-- **Choix** : **Firebase Local Emulator Suite** (`firebase emulators:start
-  --only firestore`), avec une suite de tests en Python dans `tests/regles/`.
-- **Raisonnement** : l'émulateur fait tourner le vrai moteur de règles et
-  donne la ligne ET la cause. Le défaut qui bloquait toute réservation a été
-  trouvé en une exécution :
-  `evaluation error at L240:22 for 'get', Null value error`. Affaiblir des
-  règles en production pour déboguer plus vite est exactement le raccourci à
-  ne pas prendre.
-- **Compromis** : le CLI Firebase exige un JDK **21 ou plus**, alors que
-  `JAVA_HOME` pointe ici sur un JDK 17. Il faut le forcer pour cette commande
-  (voir `tests/regles/README.md`).
-- **Statut** : appliquée le 2026-12-06.
+- **Problem**: in production a refusal boils down to "Missing or insufficient
+  permissions". No line, no cause. Isolating the offending condition would have
+  meant deploying weakened rules to the real database.
+- **Choice**: **Firebase Local Emulator Suite** (`firebase emulators:start
+  --only firestore`), with a Python test suite in `tests/regles/`.
+- **Reasoning**: the emulator runs the real rules engine and gives the line AND
+  the cause. The defect that blocked every booking was found in a single run:
+  `evaluation error at L240:22 for 'get', Null value error`. Weakening
+  production rules to debug faster is exactly the shortcut not to take.
+- **Trade-offs**: the Firebase CLI requires JDK **21 or later**, while
+  `JAVA_HOME` here points at JDK 17. It has to be forced for that command (see
+  `tests/regles/README.md`).
+- **Status**: applied 2026-12-06.
 
-## D17 — Deux défauts de règles trouvés grâce à l'émulateur
+## D17 — Two rule defects found thanks to the emulator
 
-**a) Lire un document absent fait ÉCHOUER la règle, pas renvoyer false.**
-La règle de lecture faisait `resource.data.passagerId`. Sur un document
-inexistant, `resource` vaut null et l'expression lève une erreur : la lecture
-est refusée. Or la transaction de réservation LIT la réservation avant de la
-créer — donc toute première réservation était refusée. Le cas « absent » est
-désormais traité à part, et n'est autorisé que sur un identifiant se terminant
-par l'uid de l'appelant, pour qu'on ne puisse pas sonder les réservations
-d'autrui.
+**a) Reading a missing document makes the rule FAIL, it does not return false.**
+The read rule did `resource.data.passagerId`. On a non-existent document
+`resource` is null and the expression raises an error: the read is refused. But
+the booking transaction READS the booking before creating it — so every first
+booking was refused. The "absent" case is now handled separately, and is only
+allowed on an id ending with the caller's uid, so nobody can probe other
+people's bookings.
 
-**b) Une place pouvait être décomptée plusieurs fois.**
-La règle du trajet exigeait « une réservation confirmée existe après le
-commit » — vrai aussi pour quelqu'un qui en avait déjà une. Un passager ayant
-réservé une fois pouvait donc décrémenter les places autant qu'il voulait.
-La règle exige maintenant une **transition** : pas de réservation avant et
-confirmée après pour décompter, confirmée avant et annulée après pour rendre.
-`exists()` est obligatoire avant `get()`, pour la même raison qu'en (a).
+**b) A seat could be decremented several times.**
+The trip rule required "a confirmed booking exists after the commit" — also true
+for someone who already had one. A passenger who had booked once could therefore
+decrement the seats as often as they liked. The rule now requires a
+**transition**: no booking before and confirmed after in order to decrement,
+confirmed before and cancelled after in order to give a seat back. `exists()` is
+mandatory before `get()`, for the same reason as in (a).
 
-- **Statut** : corrigés et vérifiés le 2026-12-06, 9 cas sur 9.
+- **Status**: fixed and verified 2026-12-06, 9 cases out of 9.
 
-## D18 — Ce que la cascade d'annulation ne peut pas garantir (D9 à l'épreuve)
+## D18 — What the cancellation cascade cannot guarantee (D9 under test)
 
-- **Problème** : D9 a tranché pour une cascade atomique. En l'implémentant, deux
-  limites sont apparues, et aucune n'est contournable sans serveur.
-- **Limite 1 — les règles ne peuvent pas EXIGER la cascade.** Une règle de
-  sécurité ne sait pas énumérer une collection. Elle peut donc interdire au
-  conducteur d'annuler une réservation isolément (c'est fait : la règle exige
-  via `getAfter()` que le trajet devienne `annulé` dans le même commit), mais
-  rien n'empêche d'annuler le trajet en laissant des réservations
-  `confirmée`. La cascade est une garantie **du client**, pas des règles.
-- **Limite 2 — la requête n'est pas dans le lot.** Un `WriteBatch` est atomique
-  pour ses écritures, mais la liste des réservations à annuler vient d'une
-  requête exécutée **avant** le commit. Un passager qui réserve entre les deux
-  garde une réservation confirmée sur un trajet annulé.
-- **Pourquoi pas une transaction** : une transaction Firestore ne lit que des
-  documents **désignés par référence**, jamais une requête. Elle ne peut donc
-  pas exprimer cette opération du tout. Ce n'est pas un compromis de confort,
-  c'est une impossibilité.
-- **Conséquences assumées** : l'annulation est **idempotente**, donc la relancer
-  rattrape une réservation arrivée en retard. Et l'interface ne fait pas
-  confiance aux deux statuts séparément : dans « Mes réservations », un trajet
-  `annulé` prime sur une réservation restée `confirmée`, sinon le passager irait
-  attendre un trajet qui n'aura pas lieu.
-- **Statut** : appliquée et testée le 2026-12-06. Le test
-  `tests/regles/annulation_conducteur.py` **affirme la limite** au lieu de la
-  passer sous silence.
+- **Problem**: D9 settled on an atomic cascade. Implementing it revealed two
+  limits, and neither can be worked around without a server.
+- **Limit 1 — the rules cannot REQUIRE the cascade.** A security rule cannot
+  enumerate a collection. It can forbid the driver from cancelling a booking in
+  isolation (done: the rule requires, via `getAfter()`, that the trip become
+  `annulé` in the same commit), but nothing stops the trip being cancelled while
+  bookings stay `confirmée`. The cascade is a **client** guarantee, not a rules
+  one.
+- **Limit 2 — the query is not in the batch.** A `WriteBatch` is atomic for its
+  writes, but the list of bookings to cancel comes from a query executed
+  **before** the commit. A passenger who books in between keeps a confirmed
+  booking on a cancelled trip.
+- **Why not a transaction**: a Firestore transaction only reads documents
+  **named by reference**, never a query. It therefore cannot express this
+  operation at all. This is not a comfort trade-off, it is an impossibility.
+- **Accepted consequences**: cancellation is **idempotent**, so re-running it
+  catches a booking that arrived late. And the UI does not trust the two
+  statuses separately: in "My bookings", a trip that is `annulé` overrides a
+  booking still marked `confirmée`, otherwise the passenger would go and wait
+  for a trip that will not happen.
+- **Status**: applied and tested 2026-12-06. The test
+  `tests/regles/annulation_conducteur.py` **asserts the limit** instead of
+  passing over it in silence.
 
-## D19 — « Les règles ne sont pas des filtres » : une requête doit filtrer sur le champ qui l'autorise
+## D19 — "Rules are not filters": a query must filter on the field that authorises it
 
-- **Problème** : la liste des passagers d'un trajet était refusée alors que la
-  lecture du même document, un par un, passait. L'émulateur a nommé la cause :
+- **Problem**: the passenger list of a trip was refused even though reading the
+  same documents one by one worked. The emulator named the cause:
   `Property passagerId is undefined on object. for 'list'`.
-- **Cause** : sur la lecture d'un **seul** document, `resource.data` est le
-  document réel. Sur une **requête**, Firestore ne lit pas les documents pour
-  décider : il évalue la règle contre les **contraintes de la requête**.
-  `resource.data` ne contient donc que les champs filtrés, et lire tout autre
-  champ ne renvoie pas `false` — cela lève une erreur d'évaluation, qui refuse
-  la requête **entière**.
-- **Choix** : deux mesures, indissociables.
-  1. Dans les règles, `resource.data.get(champ, '')` et jamais `.champ`, pour
-     qu'un champ non contraint vaille `''` au lieu de faire exploser la règle.
-  2. Côté client, **toute requête filtre sur le champ qui l'autorise** :
-     `passagerId` pour « Mes réservations », `conducteurId` pour la liste des
-     passagers. Ce filtre n'est pas une commodité, c'est une condition de
-     validité.
-- **Compromis** : la requête des passagers porte trois égalités
-  (`conducteurId`, `trajetId`, `statut`) là où deux auraient suffi
-  fonctionnellement, et exige donc son index composite. Le code le dit
-  explicitement, sans quoi quelqu'un retirerait un jour le filtre « inutile »
-  et casserait l'écran.
-- **À noter** : ce filtre n'affaiblit rien. Un étudiant qui interroge avec
-  `conducteurId == son propre uid` obtient une réponse **autorisée mais vide**.
-  Autorisé ne veut pas dire qu'il voit quelque chose.
-- **Statut** : appliquée le 2026-12-06, et vérifiée dans les deux sens (requête
-  sans le filtre → refusée ; requête d'un inconnu se déclarant conducteur →
-  refusée).
+- **Cause**: on a **single** document read, `resource.data` is the real
+  document. On a **query**, Firestore does not read the documents in order to
+  decide: it evaluates the rule against the **query's constraints**. So
+  `resource.data` contains only the filtered fields, and reading any other field
+  does not return `false` — it raises an evaluation error, which refuses the
+  **entire** query.
+- **Choice**: two inseparable measures.
+  1. In the rules, `resource.data.get(field, '')` and never `.field`, so that an
+     unconstrained field evaluates to `''` instead of blowing the rule up.
+  2. On the client, **every query filters on the field that authorises it**:
+     `passagerId` for "My bookings", `conducteurId` for the passenger list. That
+     filter is not a convenience, it is a validity condition.
+- **Trade-offs**: the passenger query carries three equalities (`conducteurId`,
+  `trajetId`, `statut`) where two would have been functionally enough, and
+  therefore needs its composite index. The code says so explicitly; without
+  that, someone would one day remove the "useless" filter and break the screen.
+- **Worth noting**: this filter weakens nothing. A student querying with
+  `conducteurId == their own uid` gets an **authorised but empty** answer.
+  Authorised does not mean they can see anything.
+- **Status**: applied 2026-12-06, and verified both ways (query without the
+  filter → refused; query from a stranger declaring themselves the driver →
+  refused).
 
-## D20 — Le trajet d'une réservation : écouté, pas recopié
+## D20 — A booking's trip: listened to, not copied
 
-- **Problème** : une réservation ne porte que `trajetId`. « Mes réservations »
-  a besoin des villes et de l'heure de départ, qui vivent dans le trajet.
-- **Options** : (a) recopier un résumé du trajet dans la réservation, comme on
-  l'a fait pour `conducteurId` ; (b) écouter chaque trajet et recombiner dans le
-  ViewModel avec un `MediatorLiveData`.
-- **Choix** : **(b)**.
-- **Raisonnement** : les deux cas ressemblants sont en fait opposés.
-  `conducteurId` **ne change jamais**, donc le recopier est sans risque — et
-  nécessaire, puisque les règles ne savent pas requêter (voir D19). L'état d'un
-  trajet, lui, **change** : et le seul état que cet écran doit absolument
-  montrer juste est « ce trajet a été annulé ». Une copie figée afficherait
-  précisément l'information périmée que l'utilisateur a besoin de voir changer.
-- **Compromis** : un listener Firestore par trajet distinct. Acceptable pour les
-  réservations d'un seul étudiant, à revoir pour une liste de grande taille. Les
-  sources sont **retirées** quand elles ne servent plus, et le
-  `MediatorLiveData` n'écoute que lorsqu'il est lui-même observé : les listeners
-  s'arrêtent donc quand l'écran passe en arrière-plan.
-- **Statut** : appliquée le 2026-12-06. Même schéma réutilisé pour les noms des
-  passagers, qui vivent dans `users/{uid}` et non dans la réservation.
+- **Problem**: a booking only carries `trajetId`. "My bookings" needs the cities
+  and the departure time, which live in the trip.
+- **Options**: (a) copy a summary of the trip into the booking, as was done for
+  `conducteurId`; (b) listen to each trip and recombine in the ViewModel with a
+  `MediatorLiveData`.
+- **Choice**: **(b)**.
+- **Reasoning**: the two similar-looking cases are in fact opposites.
+  `conducteurId` **never changes**, so copying it is risk-free — and necessary,
+  since the rules cannot query (see D19). A trip's state, on the other hand,
+  **does** change: and the one state this screen absolutely must show correctly
+  is "this trip has been cancelled". A frozen copy would display precisely the
+  stale information the user needs to see change.
+- **Trade-offs**: one Firestore listener per distinct trip. Acceptable for one
+  student's bookings, to be revisited for a large list. The sources are
+  **removed** when they are no longer needed, and the `MediatorLiveData` only
+  listens while it is itself observed: the listeners therefore stop when the
+  screen goes to the background.
+- **Status**: applied 2026-12-06. The same pattern is reused for passenger
+  names, which live in `users/{uid}` rather than in the booking.
 
 ---
 
-## D21 — Le numéro du conducteur : réservation **confirmée**, pas « réservation »
+## D21 — The driver's number: a **confirmed** booking, not "a booking"
 
-- **Problème** : la règle de lecture de `trajets/{id}/prive/contact` demandait
-  seulement `exists(reservations/{trajetId}_{uid})`. Or annuler **ne supprime
-  pas** la réservation : la suppression est interdite et l'identifiant est
-  déterministe (D8), donc le document reste, avec le statut `annulée`. Un
-  passager ayant annulé gardait ainsi le droit de lire le numéro du conducteur.
-  L'écran, lui, le cachait déjà.
-- **Options** : (a) garder `exists()` et documenter la limite, l'interface
-  filtrant seule sur `confirmée` ; (b) exiger le statut dans la règle, ce qui
-  impose un `get()` en plus de l'`exists()`.
-- **Choix** : **(b)**, en réutilisant `jeReservaisDeja()` — déjà écrite et
-  éprouvée pour le décrément des places.
-- **Raisonnement** : « le numéro n'est visible qu'après réservation » est l'un
-  des deux points techniques non négociables du module. Un filtre d'interface
-  n'est pas une protection : le SDK Firebase est une bibliothèque publique, et
-  une vingtaine de lignes suffisent pour lire le document sans passer par
-  l'application. Si la règle autorise, le numéro est accessible — que l'écran
-  l'affiche ou non. La même logique que pour `Validation` : l'écran est un
-  confort, la règle est la sécurité.
-- **Compromis** : un accès documentaire de plus dans la règle (`get` après
-  `exists`). Le plafond est de 10 accès pour une lecture de document : on en
-  utilise 2. Et l'ordre compte — `exists()` d'abord, car un `get()` sur un
-  document absent **lève une erreur** au lieu de renvoyer `false`.
-- **Statut** : appliquée le 2026-12-06, vérifiée sur l'émulateur par
-  `tests/regles/contact_telephone.py` (7 cas sur 7). Le cas « passager après
-  annulation » renvoyait 200 avant ce changement, 403 après : c'est lui qui
-  prouve que la règle déployée est bien la nouvelle.
-
----
-
-## D22 — Le contact d'un trajet doit appartenir à ce trajet
-
-- **Problème** : trouvé à la relecture du Milestone 10. La règle
-  `create, update` de `trajets/{id}/prive/contact` demandait seulement que
-  l'auteur se déclare **lui-même** `conducteurId`. Elle ne demandait jamais
-  qu'il soit le conducteur de **CE** trajet. N'importe quel étudiant connecté
-  pouvait donc écraser le téléphone de n'importe quel trajet par le sien — et
-  un passager l'aurait appelé. L'écran n'y voyait rien : il affiche ce
-  document.
-- **Options** : (a) un `get()` sur le trajet parent ; (b) un `getAfter()` sur le
-  trajet parent ; (c) ne rien faire, en comptant sur le fait qu'un identifiant
-  de trajet est difficile à deviner.
-- **Choix** : **(b)**.
-- **Raisonnement** : (a) est **impossible**, et c'est tout l'intérêt du cas. À
-  la publication, le trajet et son contact s'écrivent dans le **même lot**, et
-  chaque écriture d'un lot est évaluée contre l'état d'**avant** : un `get()`
-  ne verrait pas encore le trajet et refuserait toute publication. `getAfter()`
-  lit l'état d'après le commit, donc les deux écritures se valident ensemble —
-  le même outil que pour lier une réservation au décrément des places (D9).
-  (c) n'est pas une protection : la recherche renvoie les trajets à tout
-  étudiant connecté, identifiants compris.
-- **Compromis** : un accès documentaire de plus (plafond de 10 pour l'écriture
-  d'un document : on en utilise 1). Effet de bord **voulu** : on ne peut plus
-  déposer un contact orphelin en embuscade sur un identifiant de trajet
-  inexistant, puisque `getAfter()` ne rend rien et que la règle échoue.
-- **Statut** : appliquée le 2026-12-06, prouvée par
-  `tests/regles/contact_ecriture.py` — 5 cas, dont le trou lui-même, qui
-  renvoyait **200** avant et **403** après, et la publication en un lot, qui
-  devait continuer à passer. **Pas encore déployée** : voir `PROGRESS.md`.
+- **Problem**: the read rule for `trajets/{id}/prive/contact` only asked for
+  `exists(reservations/{trajetId}_{uid})`. But cancelling **does not delete**
+  the booking: deletion is forbidden and the id is deterministic (D8), so the
+  document stays, with `statut = annulée`. A passenger who had cancelled
+  therefore kept the right to read the driver's number. The screen, for its
+  part, was already hiding it.
+- **Options**: (a) keep `exists()` and document the limit, with the UI alone
+  filtering on `confirmée`; (b) require the status in the rule, which means a
+  `get()` in addition to the `exists()`.
+- **Choice**: **(b)**, reusing `jeReservaisDeja()` — already written and proven
+  for the seat decrement.
+- **Reasoning**: "the number is only visible after booking" is one of the
+  module's two non-negotiable technical points. A UI filter is not a protection:
+  the Firebase SDK is a public library, and twenty lines are enough to read the
+  document without going through the app. If the rule allows it, the number is
+  reachable — whether or not the screen displays it. Same logic as for
+  `Validation`: the screen is a convenience, the rule is the security.
+- **Trade-offs**: one more document access in the rule (`get` after `exists`).
+  The cap is 10 accesses for a document read: we use 2. And the order matters —
+  `exists()` first, because a `get()` on a missing document **raises an error**
+  instead of returning `false`.
+- **Status**: applied 2026-12-06, verified on the emulator by
+  `tests/regles/contact_telephone.py` (7 cases out of 7). The "passenger after
+  cancelling" case returned 200 before this change and 403 after: that is the
+  one proving the deployed rule really is the new one.
 
 ---
 
-## Défauts adoptés sans décision formelle
+## D22 — A trip's contact must belong to that trip
 
-Points mineurs, tranchés par défaut raisonnable et documentés ici.
+- **Problem**: found while re-reading at Milestone 10. The `create, update` rule
+  for `trajets/{id}/prive/contact` only asked that the author declare
+  **themselves** as `conducteurId`. It never asked that they be the driver of
+  **THAT** trip. Any signed-in student could therefore overwrite any trip's
+  phone number with their own — and a passenger would have called it. The screen
+  saw nothing wrong: it displays that document.
+- **Options**: (a) a `get()` on the parent trip; (b) a `getAfter()` on the
+  parent trip; (c) do nothing, relying on trip ids being hard to guess.
+- **Choice**: **(b)**.
+- **Reasoning**: (a) is **impossible**, and that is the whole interest of the
+  case. At publication the trip and its contact are written in the **same
+  batch**, and every write in a batch is evaluated against the state
+  **before** it: a `get()` would not see the trip yet and would refuse every
+  publication. `getAfter()` reads the post-commit state, so the two writes
+  validate together — the same tool as for tying a booking to the seat decrement
+  (D9). (c) is not a protection: the search returns trips, ids included, to
+  every signed-in student.
+- **Trade-offs**: one more document access (cap of 10 for a document write: we
+  use 1). An **intended** side effect: you can no longer plant an orphan contact
+  in ambush on a non-existent trip id, since `getAfter()` returns nothing and
+  the rule fails.
+- **Status**: applied 2026-12-06, proven by `tests/regles/contact_ecriture.py` —
+  5 cases, including the hole itself, which returned **200** before and **403**
+  after, and the single-batch publication, which had to keep working.
+  **Deployed 2026-12-07**: see `PROGRESS.md`.
 
-| Point | Défaut retenu | Base |
+---
+
+## Defaults adopted without a formal decision
+
+Minor points, settled by a reasonable default and documented here.
+
+| Point | Default chosen | Basis |
 |---|---|---|
-| Réserver son propre trajet | Interdit (rules + bouton masqué) | hypothèse |
-| Plusieurs places pour un passager | Non, une seule | F6 « réserver une place » |
-| Vérification de l'adresse email | Hors MVP | O6 est une option du cahier des charges |
-| Statuts de réservation | `confirmée` / `annulée` uniquement | modèle de données |
-| Liste des villes | `Spinner` alimenté par une `string-array`, pas de saisie libre | Firestore filtre sur égalité exacte : « sousse » et « Sousse » ne renverraient rien |
-| Hors connexion | Le cache Firestore sert les **lectures** ; une **transaction échoue** sans réseau, donc réserver affiche une erreur explicite en français | sémantique des transactions Firestore |
-| Icône de lancement | Icône système par défaut pour l'instant, à soigner au Milestone 11 | choix de périmètre |
+| Booking your own trip | Forbidden (rules + hidden button) | assumption |
+| Several seats for one passenger | No, one only | F6 "book one seat" |
+| Email address verification | Out of MVP scope | O6 is an option in the spec |
+| Booking statuses | `confirmée` / `annulée` only | data model |
+| City list | A `Spinner` fed by a `string-array`, no free text | Firestore filters on exact equality: "sousse" and "Sousse" would return nothing |
+| Offline | The Firestore cache serves **reads**; a **transaction fails** without network, so booking shows an explicit French error | Firestore transaction semantics |
+| Launcher icon | The default system icon for now, to be polished at Milestone 11 | scope choice |
