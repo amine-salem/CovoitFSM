@@ -5,7 +5,9 @@ Il **indexe** : le détail vit dans les documents cités, pas ici.
 
 | Document | Contenu |
 |---|---|
-| `ARCHITECTURE.md` | couches, modèle de données, transaction de réservation, temps réel, sécurité, versions |
+| `COMPRENDRE.md` | **le projet expliqué pour la soutenance** : couches, parcours d'une réservation, modèle de données, les deux points non négociables, limites assumées, questions probables |
+| `SOUTENANCE.md` | la logistique de la démonstration : script clic par clic, comptes, interdits, plan B |
+| `ARCHITECTURE.md` | couches, modèle de données, transaction de réservation, temps réel, sécurité, versions (⚠️ décrit l'état du M4) |
 | `DECISIONS.md` | **D1 à D22**, chacune avec options, raisonnement et compromis |
 | `PROGRESS.md` | tableau des milestones + journal daté, pannes comprises |
 | `GIT_WORKFLOW.md` | branches, conventions de commit, commandes |
@@ -206,6 +208,19 @@ choses a échoué.
   connectée sur l'émulateur. **Leurs mots de passe ne sont pas notés** — donc
   **ne pas se déconnecter de « amine »** sans l'avoir réinitialisé depuis la
   console.
+- ⚠️ **« amine » et « Mohamed Amine Salem » sont DEUX comptes distincts**
+  (vérifié au M11). « amine » est la session de l'émulateur et ne conduit que
+  le Gafsa annulé et le « Portail test F10 » ; « Mohamed Amine Salem »
+  (uid `wIvTQtrH…`) conduit `test-ok-1` et le trajet vers Béja. Un détail de
+  trajet qui propose « Réserver une place » au lieu de la liste des passagers
+  n'est donc pas un défaut : c'est l'autre compte.
+- Trajet **« Portail test F10 »** (Monastir → Siliana, 7 décembre 2026,
+  conduit par « amine »), avec une réservation **confirmée** de
+  `m10.passager` : c'est lui qui a servi à vérifier la moitié conducteur de
+  F10. Jetable, mais sa date passe le 7 décembre.
+- `test-ok-1` porte désormais une réservation **confirmée** de `m10.passager`,
+  d'où « 3 places restantes sur 4 ». Inoffensive, mais `m10.passager` ne peut
+  plus jamais réserver ce trajet (D8).
 - Trajets : `test-ok-1` (Monastir → Sfax, janvier 2027, conduit par le compte
   personnel), `test-resa-1` (Monastir → Tunis, février 2027, 2 places, conduit
   par `conducteur.test`), et un **Monastir → Béja du 7 décembre 2026, déjà
@@ -254,15 +269,26 @@ de n'importe quel trajet, et elle n'est pas en production.
 firebase deploy --only firestore:rules
 ```
 
-Puis **Milestone 11** — finalisation du MVP :
+Puis **Milestone 11** — la soutenance, en mode urgence (elle a lieu le
+7 ou le 8 décembre 2026) :
 
-- **Le test sur appareil réel**, exigé par le cahier des charges et reporté
-  trois fois. Il ne reste que ce milestone pour le faire.
-- Icône de lancement (l'icône système par défaut est encore en place).
-- Relecture de la documentation pour la soutenance : `ARCHITECTURE.md` décrit
-  l'état du M4, il a pris du retard sur les écrans ajoutés depuis.
-- Vérifier le téléphone du profil « amine », jamais revérifié après une
-  fausse alerte de suppression.
+- ✅ `COMPRENDRE.md` — le projet expliqué, pour répondre aux questions.
+- ✅ Les slides de soutenance, 12 slides en français (artefact publié).
+- ✅ `SOUTENANCE.md` — le script de démonstration et les interdits.
+- ☐ **La vidéo de démonstration de secours** (`adb shell screenrecord`),
+  prévue par le §9 du cahier des charges contre une panne de réseau.
+- ✅ **L'écart F10 est comblé** : `lignePassager()` dans
+  `TrajetDetailActivity` rend la ligne d'un passager cliquable et ouvre le
+  composeur. Vérifié par `uiautomator dump` (`clickable="true"`) puis par
+  l'intent `ACTION_DIAL` dans `adb logcat -s ActivityTaskManager`.
+- ☐ **Le test sur appareil réel**, exigé par le cahier des charges et reporté
+  trois fois.
+- ☐ Icône de lancement (l'icône système par défaut est encore en place).
+- ☐ `ARCHITECTURE.md` décrit l'état du M4 ; `COMPRENDRE.md` le remplace pour
+  la soutenance, mais il reste à rafraîchir.
+- ☐ Réinitialiser le mot de passe du compte « amine » depuis la console
+  Firebase : il n'est pas noté, et la démonstration a besoin de se
+  déconnecter (voir `SOUTENANCE.md` §0).
 
 Les fonctionnalités optionnelles **O1 à O6** ne commencent qu'après, et
 seulement si le MVP est livré.

@@ -69,3 +69,6 @@ __pycache__/
 # Identifiants des comptes de test : machine-specific, NEVER commit these.
 # Meme principe que local.properties ci-dessus.
 *.local.md
+
+# Vidéos de démonstration de secours (lourdes, pas du code)
+demo-secours/

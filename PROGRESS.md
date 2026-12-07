@@ -6,6 +6,28 @@ Mis à jour à la fin de chaque milestone.
 
 ## État actuel
 
+**Milestone 11 — en cours, 2026-12-06. La soutenance a lieu le 7 ou le
+8 décembre 2026.**
+
+Trois livrables écrits, volontairement **séparés** : `COMPRENDRE.md` (le projet
+expliqué, pour répondre aux questions), un jeu de **12 slides** en français
+(artefact publié), et `SOUTENANCE.md` (le script de démonstration clic par
+clic, les comptes, les interdits, le plan B).
+
+**L'écart F10 est comblé** : côté conducteur, la ligne d'un passager ouvre
+maintenant le composeur. F10 demandait « appeler le conducteur **ou le
+passager** » ; seule la moitié passager fonctionnait.
+
+⚠️ **Les règles ne sont toujours pas déployées.** L'attaque de D22 a été
+rejouée contre la production le 2026-12-06 à 22 h : `403 -> 200`. Le trou est
+ouvert.
+
+**Reste pour clore M11** : le déploiement des règles, la **vidéo de secours**
+(§9 du cahier des charges), le test sur appareil réel, l'icône de lancement, et
+la réinitialisation du mot de passe du compte « amine ».
+
+---
+
 **Milestone 10 — terminé le 2026-12-06, hors test sur appareil réel.**
 
 La relecture des règles a trouvé un **trou de sécurité** : n'importe quel
@@ -166,13 +188,93 @@ l'émulateur. Dépôt Git initialisé, trois commits sur `main`.
 | 8 | Mes trajets / mes réservations, passagers, annulation conducteur | **terminé** |
 | 9 | Contact : récupération autorisée du numéro, composeur | **terminé** |
 | 10 | Security rules et tests multi-utilisateurs | **terminé** (hors appareil réel) |
-| 11 | Finalisation MVP, icône, documentation, soutenance | à faire |
+| 11 | Finalisation MVP, icône, documentation, soutenance | **en cours** |
 
 Les fonctionnalités optionnelles (O1 à O6) ne commencent qu'après le MVP.
 
 ---
 
 ## Journal
+
+### Milestone 11 — 2026-12-06
+
+**Préparation de la soutenance, et l'écart F10 comblé.**
+
+**Trois livrables, séparés exprès.** La demande était explicite : la
+compréhension du projet ne doit pas être mélangée avec la présentation.
+
+- **`COMPRENDRE.md`** — pour l'auteur. Les trois couches et la règle qui les
+  tient, le parcours d'une réservation classe par classe, les trois domiciles
+  de la logique métier, le modèle de données, les deux points non négociables,
+  le temps réel, les 14 décisions en une ligne chacune, ce que le projet ne
+  fait pas, ce qui est prouvé et ce qui ne l'est pas, et neuf questions
+  probables avec leurs réponses. On ne le projette pas, on le lit.
+- **Les slides** — pour la salle. 12 slides en français, schémas plutôt que
+  texte projeté, notes de présentateur sur chacune. Les slides 7, 8 et 9
+  (la course à la dernière place, qui lit / qui écrit le téléphone, « les
+  règles ne sont pas des filtres ») sont celles que les autres candidats
+  n'auront pas.
+- **`SOUTENANCE.md`** — la logistique. Le script clic par clic avec les deux
+  trajets jetables à publier, le moment où montrer le temps réel, les
+  interdits (ne pas annuler la réservation de `test-resa-1`, ne pas se
+  déconnecter d'« amine » sans avoir réinitialisé son mot de passe), et un
+  tableau de plan B.
+
+**L'écart F10, trouvé en relisant le cahier des charges.** F10 dit « appeler le
+conducteur **ou le passager** ». Côté passager, le numéro du conducteur était
+cliquable depuis le M9 ; côté conducteur, `ligneTexte()` fabriquait un
+`TextView` nu, donc le numéro du passager était **affiché mais inerte**. La
+moitié conducteur de la fonctionnalité la plus facile à vérifier manquait.
+
+Corrigé par `lignePassager()`, qui réutilise `Telephone.numeroAppelable()` et
+`ouvrirComposeur()`, tous deux écrits au M9 : aucune logique nouvelle. Sans
+numéro exploitable, la ligne reste du texte — un tap qui ne fait rien se lit
+comme une panne.
+
+**Pourquoi aucun équivalent de `rendreTelephoneInerte()` ici**, alors que la
+ligne du conducteur en a besoin : `texteTelephone` est une vue **unique** du
+layout, réutilisée à chaque changement d'état, donc un `OnClickListener`
+oublié y survivrait à la perte des droits. La liste des passagers est au
+contraire **vidée et reconstruite** à chaque émission : les vues sont neuves, et
+aucun listener ne peut survivre à un passager qui disparaît. La différence est
+écrite dans le code, sinon quelqu'un « harmonisera » les deux un jour.
+
+**Vérification exécutée**, et non supposée :
+
+- `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest` → APK produit,
+  **32 tests, 0 échec**.
+- Trajet jetable publié depuis l'application (Monastir → Siliana, point de
+  rencontre « Portail test F10 »), puis réservé par
+  `scenario_cascade.py reserver` sous l'identité de `m10.passager`.
+- L'écran du conducteur, resté ouvert, est passé à **« 2 places restantes sur
+  3 »** et le passager est apparu — le temps réel de F6, encore une fois, sur
+  un seul appareil.
+- `uiautomator dump` sur la ligne du passager :
+  `text="Passager M10 — 22000002 (appuyez pour appeler)"` **et
+  `clickable="true"`**. La cliquabilité est *vérifiée*, pas supposée.
+- Tap sur la ligne, puis `adb logcat -s ActivityTaskManager` :
+  `START u0 {act=android.intent.action.DIAL dat=tel:xxxxxxxx ...} from uid
+  (tn.fsm.covoitfsm)`, et le composeur passe au premier plan. (Le numéro est
+  masqué par logcat lui-même, pas par l'application.)
+
+**Le trou de D22 est toujours ouvert en production.**
+`python tests\production\scenario_contact.py attaque` → **`403 -> 200`**. Le
+script a remis le numéro légitime en place derrière lui. Le déploiement reste
+la première chose à faire : `firebase deploy --only firestore:rules`.
+
+**Note sur les données de test** : une réservation `confirmée` de
+`m10.passager` a été posée sur `test-ok-1` (Monastir → Sfax, janvier 2027) en
+cherchant d'abord un trajet avec passager ; elle y reste, inoffensive, et
+`test-ok-1` affiche donc « 3 places restantes sur 4 ». Le compte connecté sur
+l'émulateur est bien « amine » — mais son uid n'est **pas** celui du profil
+« Mohamed Amine Salem », qui conduit `test-ok-1` et le trajet vers Béja : ce
+sont **deux comptes distincts**, ce que la section 8 de `CLAUDE.md` laissait
+croire confondus.
+
+**Toujours pas fait** : la vidéo de secours, le test sur appareil réel, l'icône
+de lancement, `ARCHITECTURE.md`.
+
+---
 
 ### Milestone 10 — 2026-12-06
 

@@ -80,6 +80,7 @@
     <string name="detail_passagers_titre">Passagers</string>
     <string name="detail_aucun_passager">Aucun passager pour le moment</string>
     <string name="passager_ligne">%1$s — %2$s</string>
+    <string name="passager_ligne_appel">%1$s — %2$s (appuyez pour appeler)</string>
     <string name="action_annuler_trajet">Annuler ce trajet</string>
     <string name="dialogue_annuler_titre">Annuler ce trajet ?</string>
     <string name="dialogue_annuler_message">Les réservations confirmées seront annulées en même temps. Cette action est définitive : un trajet annulé ne peut pas être réactivé.</string>

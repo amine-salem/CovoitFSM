@@ -317,12 +317,44 @@ public class TrajetDetailActivity extends AppCompatActivity {
                 R.plurals.detail_nombre_passagers, liste.size(), liste.size()));
 
         for (TrajetDetailViewModel.Passager passager : liste) {
-            String nom = passager.getNom();
-            String telephone = passager.getReservation().getTelephonePassager();
-            listePassagers.addView(ligneTexte(getString(R.string.passager_ligne,
-                    nom == null ? getString(R.string.chargement) : nom,
-                    telephone == null ? "" : telephone)));
+            listePassagers.addView(lignePassager(
+                    passager.getNom(),
+                    passager.getReservation().getTelephonePassager()));
         }
+    }
+
+    /**
+     * Une ligne de passager, cliquable quand son numéro est appelable (F10).
+     *
+     * <p>F10 demande d'appeler « le conducteur <b>ou le passager</b> » : c'est
+     * ici la moitié conducteur. Le numéro du passager vient de
+     * {@code telephonePassager}, que le passager a lui-même recopié dans sa
+     * réservation (D7) — le conducteur du trajet est l'un des deux seuls
+     * autorisés à le lire.
+     *
+     * <p>Sans numéro exploitable, la ligne reste du texte : un tap qui ne fait
+     * rien se lit comme une panne.
+     *
+     * <p><b>Pourquoi aucun équivalent de {@link #rendreTelephoneInerte()}
+     * ici.</b> {@code texteTelephone} est une vue unique du layout, réutilisée
+     * à chaque changement d'état, donc un {@code OnClickListener} oublié y
+     * survivrait à la perte des droits. Cette liste-ci est <b>vidée et
+     * reconstruite</b> à chaque émission : les vues sont neuves, et aucun
+     * listener ne peut survivre à un passager qui disparaît.
+     */
+    private TextView lignePassager(@Nullable String nom, @Nullable String telephone) {
+        String affiche = nom == null ? getString(R.string.chargement) : nom;
+        final String numero = Telephone.numeroAppelable(telephone);
+
+        if (numero == null) {
+            return ligneTexte(getString(R.string.passager_ligne, affiche,
+                    telephone == null ? "" : telephone));
+        }
+
+        TextView vue = ligneTexte(getString(R.string.passager_ligne_appel, affiche, numero));
+        vue.setOnClickListener(v -> ouvrirComposeur(numero));
+        vue.setClickable(true);
+        return vue;
     }
 
     /** Une ligne de texte ajoutée par le code, au même format que les autres. */
