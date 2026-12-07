@@ -1,226 +1,231 @@
-# Soutenance — la logistique
+# Defense day — the logistics
 
-À garder ouvert sur un second écran ou un téléphone. Ce document ne contient
-aucune explication : les explications sont dans `COMPRENDRE.md`, le récit est
-dans les slides. Ici, seulement **quoi cliquer, dans quel ordre, et ce qu'il ne
-faut pas toucher**.
+Keep this open on a second screen or a phone. No explanations here: those are in
+`COMPRENDRE.md`, and the story is in the slides. This is only **what to click,
+in what order, and what not to touch**.
+
+In English, because it is for you. The lines in « quotes » are what you **say
+out loud**, in French.
 
 ---
 
-## 0. Avant d'entrer dans la salle
+## 0. Before you walk into the room
 
-| | À faire | Pourquoi |
+| | To do | Why |
 |---|---|---|
-| ☐ | **Déployer les règles** (ci-dessous) | la correction D22 n'est pas en production |
-| ☐ | Émulateur démarré, application installée, **réseau actif** | une transaction échoue hors connexion |
-| ☐ | **Publier le trajet B** depuis l'application (voir §1) | il faut un trajet à trouver dans la recherche |
-| ☐ | `tests/comptes.local.md` ouvert | les mots de passe des deux comptes |
-| ☐ | Un terminal ouvert dans `C:\Projects\CovoitFSM` | pour le second client, au §3 |
-| ☐ | **La vidéo de secours accessible** | prévue par le §9 du cahier des charges |
-| ☐ | Le parcours **joué en entier une fois** | c'est ce qui évite l'écran vide devant l'enseignante |
+| ☐ | **Deploy the rules** (below) | the D22 fix is not in production |
+| ☐ | Emulator started, app installed, **network on** | a transaction fails offline |
+| ☐ | **Publish trip B** from the app (see §1) | you need a trip to find in the search |
+| ☐ | `tests/comptes.local.md` open | the two accounts' passwords |
+| ☐ | A terminal open in `C:\Projects\CovoitFSM` | for the second client, in §3 |
+| ☐ | **The backup video reachable** (`demo-secours\`) | §9 of the spec calls for it |
+| ☐ | The whole flow **played once** | that is what stops you finding an empty screen in front of the teacher |
 
-### Le déploiement des règles — à faire en premier
+### Deploying the rules — do this first
+
+One self-contained line: it sets the JDK, moves into the project folder, and
+deploys. It works in whichever terminal tab you run it in.
 
 ```powershell
-$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.10.7-hotspot"
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.10.7-hotspot"; cd C:\Projects\CovoitFSM; firebase deploy --only firestore:rules
 ```
 
-```powershell
-firebase deploy --only firestore:rules
-```
-
-Puis la **preuve**, parce que le message de la CLI n'en est pas une :
+Then the **proof**, because the CLI's message is not one:
 
 ```powershell
 python tests\production\scenario_contact.py attaque
 ```
 
-Attendu : **`403 -> 403`**. Si c'est `200`, les règles ne sont pas déployées et
-le trou de D22 est toujours ouvert en production.
+Expected: **`403 -> 403`**. If it says `200`, the rules are not deployed and
+D22's hole is still open in production.
 
-### Le compte « amine » — à régler avant, pas pendant
+### The "amine" account — settle this before, not during
 
-La session actuellement connectée sur l'émulateur est le compte dont le profil
-s'appelle **« amine »**, et **son mot de passe n'est pas noté**. Or la
-démonstration a besoin de se déconnecter pour montrer F1 et pour changer
-d'utilisateur.
+The session currently signed in on the emulator is the account whose profile is
+named **"amine"**, and **its password is not written down anywhere**. But the
+demo needs you to sign out, both to show F1 and to switch user.
 
-**Avant la soutenance** : réinitialise son mot de passe depuis la console
-Firebase (Authentication → l'utilisateur → Reset password), ou accepte de
-perdre l'accès à ce compte. Ses trajets restent en base et restent visibles
-dans la recherche dans les deux cas — c'est seulement la connexion qui serait
-perdue.
+**Before the defense**: reset its password from the Firebase console
+(Authentication → the user → Reset password), or accept losing access to that
+account. Its trips stay in the database and stay visible in search either way —
+only the sign-in would be lost.
 
-Toute la démonstration se joue avec **`m10.conducteur@fsm.tn`** et
-**`m10.passager@fsm.tn`**, dont les mots de passe sont notés.
+The whole demo runs on **`m10.conducteur@fsm.tn`** and
+**`m10.passager@fsm.tn`**, whose passwords *are* written down.
 
 ---
 
-## 1. Les deux trajets de la démonstration
+## 1. The two demo trips
 
-| | Point de rencontre | Rôle |
+| | Meeting point | Role |
 |---|---|---|
-| **A** | `Portail FSM A` | publié **en direct** au §2 ; sert au temps réel (§3) et à l'annulation en cascade (§6) |
-| **B** | `Portail FSM B` | publié **avant** la soutenance ; sert à la réservation faite à la main (§4) |
+| **A** | `Portail FSM A` | published **live** in §2; used for real time (§3) and the cancellation cascade (§6) |
+| **B** | `Portail FSM B` | published **before** the defense; used for the booking you do by hand (§4) |
 
-Les deux : **Monastir → Sousse**, une date en **2027** (jamais une date proche —
-la recherche filtre `dateHeure > maintenant`, donc un trajet du jour peut
-disparaître entre la répétition et la soutenance), **3 places**, prix libre.
+Both: **Monastir → Sousse**, a date in **2027** (never a near date — the search
+filters `dateHeure > now`, so a trip dated today can vanish between your
+rehearsal and the defense), **3 seats**, any price.
 
-> **Les trajets sont consommables.** Une réservation annulée ne redevient
-> jamais confirmée (D8), et les règles interdisent la suppression. Après une
-> répétition complète, **republie A et B** avec des points de rencontre
-> différents (`Portail FSM A2`, `B2`) avant la vraie soutenance.
-
----
-
-## 2. Conducteur — F1, F2, F3, F8
-
-Connecté en **`m10.conducteur@fsm.tn`**.
-
-1. **L'écran de connexion** — « F1 : inscription et connexion par email et mot
-   de passe, Firebase Authentication. » Se connecter.
-2. **Profil** (F2) — nom, ville, téléphone. Dire : « le téléphone est ici pour
-   son propriétaire seul ; il ne vit pas dans le profil public. »
-3. **Publier un trajet** (F3) — Monastir → Sousse, date en 2027, 3 places,
-   prix, point de rencontre **`Portail FSM A`**.
-   - Les villes sont des **listes déroulantes**, pas de la saisie libre :
-     Firestore filtre sur l'égalité exacte, « sousse » et « Sousse » ne
-     renverraient rien.
-4. **Mes trajets** (F8) — le trajet apparaît. L'ouvrir.
-5. **Rester sur l'écran de détail du trajet A.** Ne pas en sortir : c'est lui
-   qui va bouger tout seul.
+> **The trips are consumable.** A cancelled booking never becomes confirmed
+> again (D8), and the rules forbid deletion. After a full rehearsal,
+> **republish A and B** with different meeting points (`Portail FSM A2`, `B2`)
+> before the real thing.
 
 ---
 
-## 3. Le moment temps réel — à ne pas manquer
+## 2. Driver — F1, F2, F3, F8
 
-L'écran du conducteur **reste ouvert** pendant que le second utilisateur
-réserve depuis ailleurs. Dans le terminal :
+Signed in as **`m10.conducteur@fsm.tn`**.
+
+1. **The sign-in screen** — « F1 : inscription et connexion par email et mot de
+   passe, avec Firebase Authentication. » Sign in.
+2. **Profile** (F2) — name, city, phone. Say: « le téléphone est ici pour son
+   propriétaire seul ; il ne vit pas dans le profil public. »
+3. **Publish a trip** (F3) — Monastir → Sousse, a 2027 date, 3 seats, a price,
+   meeting point **`Portail FSM A`**.
+   - The cities are **dropdowns**, not free text: Firestore filters on exact
+     equality, so "sousse" and "Sousse" would return nothing. Worth saying — it
+     is a design decision, not laziness.
+4. **Mes trajets** (F8) — the trip appears. Open it.
+5. **Stay on the trip detail screen for A.** Do not leave it: this is the screen
+   that is about to move on its own.
+
+---
+
+## 3. The real-time moment — do not miss this
+
+The driver's screen **stays open** while the second user books from elsewhere.
+In the terminal:
 
 ```powershell
 python tests\production\scenario_cascade.py reserver "Portail FSM A"
 ```
 
-Ce que la salle voit, **sans qu'on touche au téléphone** :
+What the room sees, **without anyone touching the phone**:
 
-- **3 places → 2** ;
-- **le passager apparaît** dans la liste des passagers (F9).
+- **3 seats → 2**;
+- **the passenger appears** in the passenger list (F9).
 
-Ce qu'il faut dire : « c'est un **second client authentifié** —
-l'authentification REST et Firestore REST, sans aucun privilège particulier.
-Les règles de sécurité le traitent exactement comme l'application. C'est aussi
-la seule façon de montrer le temps réel avec un seul appareil. »
+What to say: « c'est un **second client authentifié** — authentification REST et
+Firestore REST, sans aucun privilège particulier. Les règles de sécurité le
+traitent exactement comme l'application. C'est aussi la seule façon de montrer
+le temps réel avec un seul appareil. »
 
-Puis, toujours côté conducteur : **taper la ligne du passager** → le composeur
-s'ouvre avec son numéro (F10, moitié conducteur). Dire : « F10 demande
-d'appeler le conducteur **ou le passager** — les deux sens fonctionnent, et le
-numéro du passager vient de sa propre réservation, que je suis l'un des deux
-seuls à pouvoir lire. »
+Then, still on the driver's side: **tap the passenger's line** → the dialer opens
+with their number (F10, driver half). Say: « F10 demande d'appeler le conducteur
+**ou** le passager — les deux sens fonctionnent, et le numéro du passager vient
+de sa propre réservation, que je suis l'un des deux seuls à pouvoir lire. »
 
 ---
 
-## 4. Passager — F4, F5, F6, F10, F7
+## 4. Passenger — F4, F5, F6, F10, F7
 
-Se déconnecter, se connecter en **`m10.passager@fsm.tn`**.
+Sign out, sign in as **`m10.passager@fsm.tn`**.
 
-6. **Rechercher** (F4) — Monastir → Sousse, la date de 2027. Les deux trajets
-   apparaissent. Dire : « les trajets passés et annulés n'apparaissent pas —
-   le statut `terminé` n'est pas stocké, il est calculé. »
-7. **Ouvrir le trajet B** (F5) — conducteur, places restantes, prix, point de
-   rencontre. **Le numéro du conducteur n'est pas là.** Le montrer, c'est le
-   moment le plus important de la démonstration.
-8. **Réserver** (F6) — **compter les actions à voix haute** : le cahier des
-   charges en autorise trois au maximum depuis la recherche.
-9. **Le numéro du conducteur apparaît** (F10). Le taper → **le composeur
-   téléphonique s'ouvre** avec le numéro pré-rempli. Revenir avec « retour ».
-10. **Annuler la réservation** (F7) — la place est rendue, et **le numéro
-    disparaît**. Dire : « annuler ne supprime pas la réservation, elle passe au
+6. **Search** (F4) — Monastir → Sousse, the 2027 date. Both trips appear. Say:
+   « les trajets passés et annulés n'apparaissent pas — le statut `terminé`
+   n'est pas stocké, il est calculé. »
+7. **Open trip B** (F5) — driver, seats left, price, meeting point. **The
+   driver's number is not there.** Point at it: this is the most important
+   moment of the demo.
+8. **Book** (F6) — **count the taps out loud**: the spec allows three at most
+   from the search screen.
+9. **The driver's number appears** (F10). Tap it → **the dialer opens** with the
+   number prefilled. Come back with the back gesture.
+10. **Cancel the booking** (F7) — the seat is returned, and **the number
+    disappears**. Say: « annuler ne supprime pas la réservation, elle passe au
     statut `annulée` — et la règle exige une réservation **confirmée**, pas une
-    réservation. C'est le défaut D21. »
+    réservation. C'est le défaut D21, que j'ai trouvé en relisant les règles. »
 
-> **Un `PERMISSION_DENIED` apparaît dans le logcat juste après l'annulation, et
-> c'est normal** : la règle retire l'accès au contact à l'instant où le statut
-> change, alors que l'écouteur Firestore est encore en place. Si quelqu'un
-> regarde le logcat, c'est la réponse.
+> **A `PERMISSION_DENIED` appears in logcat right after the cancellation, and
+> that is normal**: the rule withdraws access to the contact the instant the
+> status changes, while the Firestore listener is still attached. If anyone is
+> watching logcat, that is the answer.
 
 ---
 
-## 5. Si on demande une preuve de la sécurité
+## 5. If they ask for proof of the security
 
-Deux commandes, toutes les deux rapides, dans le terminal déjà ouvert :
+Two commands, both quick, in the terminal you already have open:
 
 ```powershell
 python tests\production\scenario_contact.py attaque
 ```
 
-→ `403 -> 403` : un étudiant connecté ne peut pas écraser le téléphone d'un
-trajet qui n'est pas le sien (D22), et le vrai conducteur peut toujours écrire
-le sien.
+→ `403 -> 403`: a signed-in student cannot overwrite the phone of a trip that is
+not theirs (D22), and the real driver can still write their own.
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-→ 32 tests. À ne lancer que si on a le temps : la première exécution est lente.
+→ 32 tests. Only run this if you have time: the first run is slow.
 
-Les 41 cas de règles ont besoin de l'émulateur Firestore et d'un JDK 21 : **ne
-pas les lancer en direct**, les montrer dans `tests/regles/`.
+The 41 rule cases need the Firestore emulator and a JDK 21: **do not run them
+live**, show them in `tests/regles/`.
 
 ---
 
-## 6. La fin — F9, l'annulation en cascade
+## 6. The ending — F9, the cancellation cascade
 
-Se reconnecter en **`m10.conducteur@fsm.tn`**, ouvrir le trajet **A** (celui
-qui a un passager confirmé), et **annuler le trajet**.
+Sign back in as **`m10.conducteur@fsm.tn`**, open trip **A** (the one with a
+confirmed passenger), and **cancel the trip**.
 
 ```powershell
 python tests\production\scenario_cascade.py verifier "Portail FSM A"
 ```
 
-→ le trajet est `annulé` **et** la réservation du passager avec. Dire : « c'est
-le client qui garantit la cascade dans un seul lot d'écritures, pas les règles
-— une règle ne sait pas énumérer une collection. C'est une limite assumée et
+→ the trip is `annulé` **and** so is the passenger's booking. Say: « c'est le
+client qui garantit la cascade dans un seul lot d'écritures, pas les règles —
+une règle ne sait pas énumérer une collection. C'est une limite assumée et
 documentée, pas un oubli. »
 
 ---
 
-## 7. Ce qu'il ne faut pas faire
+## 7. What not to do
 
-| ⛔ | Pourquoi |
+| ⛔ | Why |
 |---|---|
-| **Ne pas annuler la réservation confirmée de `test-resa-1`** | les règles refusent le retour de `annulée` à `confirmée` et l'identifiant est déterministe : le même compte ne pourrait plus jamais réserver ce trajet |
-| **Ne pas se déconnecter du compte « amine » sans avoir réinitialisé son mot de passe** | il n'est pas noté ; voir §0 |
-| **Ne pas rejouer une réservation déjà annulée** | même raison (D8) : republier un trajet neuf à la place |
-| **Ne pas couper le réseau pour « montrer le hors connexion »** | le cache sert les lectures, mais une **transaction échoue** : réserver afficherait une erreur |
-| **Ne pas lancer `firebase deploy` pendant la démonstration** | il faut forcer `JAVA_HOME` et ça prend du temps |
-| **Ne pas improviser une suppression** | les règles interdisent toute suppression ; le refus serait visible |
+| **Do not cancel the confirmed booking on `test-resa-1`** | the rules refuse going from `annulée` back to `confirmée` and the id is deterministic: that account could never book that trip again |
+| **Do not sign out of "amine" without resetting its password first** | it is not written down; see §0 |
+| **Do not replay a booking that was already cancelled** | same reason (D8): republish a fresh trip instead |
+| **Do not cut the network to "show offline mode"** | the cache serves reads, but a **transaction fails**: booking would show an error |
+| **Do not run `firebase deploy` during the demo** | it needs `JAVA_HOME` forced and it takes time |
+| **Do not improvise a deletion** | the rules forbid every deletion; the refusal would be visible |
 
 ---
 
 ## 8. Plan B
 
-| Panne | Réponse |
+| Failure | Response |
 |---|---|
-| **Pas de réseau** | la **vidéo de secours** — c'est exactement la mesure prévue au §9 du cahier des charges |
-| **L'émulateur ne démarre pas** | la vidéo, puis les slides techniques (7, 8, 9) qui ne dépendent pas de la démonstration |
-| **Un écran vide ou une erreur** | la dire à voix haute, passer à l'étape suivante, et y revenir après. Ne jamais cliquer trois fois en silence |
-| **Le trajet A ou B a disparu de la recherche** | sa date est passée : republier avec une date de 2027 |
-| **Une question sans réponse** | « je ne l'ai pas vérifié » est une réponse. `COMPRENDRE.md` §10 et §11 disent déjà ce qui n'est pas prouvé |
+| **No network** | the **backup video** in `demo-secours\` — exactly the measure §9 of the spec calls for |
+| **The emulator will not start** | the video, then the technical slides (7, 8, 9), which do not depend on the demo |
+| **An empty screen or an error** | say it out loud, move to the next step, come back to it after. Never tap three times in silence |
+| **Trip A or B has vanished from the search** | its date has passed: republish with a 2027 date |
+| **A question you cannot answer** | « je ne l'ai pas vérifié » is an answer. `COMPRENDRE.md` §10 and §11 already say what is not proven |
+
+### What is in the backup video
+
+| File | What it shows |
+|---|---|
+| `demo1.mp4` | the trip list, the detail with the number hidden, the booking (3 seats → 2), the number appearing, and the dialer opening |
+| `demo2.mp4` | "Mes trajets", the driver's view, "1 passager" and their line, then the dialer from that line |
+| `demo3.mp4` | two passengers listed, then **real time**: a second client cancels from outside and the screen drops to "1 passager" / "2 places restantes sur 3" on its own |
 
 ---
 
-## 9. Les questions — où est la réponse
+## 9. Questions — where the answer is
 
-Tout est dans **`COMPRENDRE.md`**, dans cet ordre :
+Everything is in **`COMPRENDRE.md`**, in this order:
 
 | Question | Section |
 |---|---|
-| « montrez-moi ce qui se passe quand on réserve » | §3 |
-| « pourquoi deux classes de résultat ? » | §2 |
-| « pourquoi le téléphone n'est pas dans le profil ? » | §5 |
-| « comment prouvez-vous qu'on ne surbooke pas ? » | §6a |
-| « qu'est-ce qu'une transaction ? » | §12 |
-| « pourquoi Java ? pourquoi aucun serveur ? » | §12 |
-| « qu'est-ce que vous n'avez pas fait ? » | §10 |
-| « un bug que vous avez trouvé vous-même ? » | §12 |
+| "show me what happens when you book" | §3 |
+| "why two result classes?" | §2 |
+| "why is the phone not in the profile?" | §5 |
+| "how do you prove you cannot overbook?" | §6a |
+| "what is a transaction?" | §12 |
+| "why Java? why no server?" | §12 |
+| "what did you not do?" | §10 |
+| "a bug you found yourself?" | §12 |
